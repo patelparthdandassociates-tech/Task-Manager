@@ -369,7 +369,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
    PASTE YOUR APPS SCRIPT WEB APP URL BETWEEN THE QUOTES (it ends with /exec)
    ================================================================================= */
 const DEFAULT_FIRM='Patel Parth D & Associates';
-const UI_VERSION='9.4';
+const UI_VERSION='9.8';
 const WEB_APP_URL='https://script.google.com/macros/s/AKfycbywXUukgpnngf8Gj1D-2T2A2J-7qSz76Ep3a1Da5h-Ca3mJ2SwyTVjL1f9Vn1UnHLjdHg/exec';
 
 /* ---------------- constants ---------------- */
@@ -574,7 +574,8 @@ async function refresh(silent){
 function apply(d){
   if(!d||!d.me)return;
   if(d.me.role==='consultant'){applyCons(d);$('#app').classList.add('hidden');renderPortal();if(D.me.mustChange&&!$('.mb'))pwdModal(true);return}
-  D=d;U={};C={};IV={};
+  if(d.partial&&D&&D.me&&D.me.id===d.me.id){const keep=D;D=Object.assign({},keep);Object.keys(d).forEach(k=>{if(k!=='partial')D[k]=d[k]})}else D=d;
+  if(D.workTypes)WT_C=D.workTypes;U={};C={};IV={};
   D.users.forEach(x=>U[x.id]=x);D.clients.forEach(x=>C[x.id]=x);D.invoices.forEach(x=>IV[x.id]=x);
   lastSync=new Date();lsSet('pm_firm',D.settings.firmName||'');
   showApp();
@@ -827,13 +828,14 @@ function bulkBar(rows){
   const b=$('#bulk');if(!b)return;const n=SEL.size;if(!n){b.classList.add('hidden');return}
   b.classList.remove('hidden');
   b.innerHTML=`<b>${n} selected</b><select id="bS">${opts(STATUSES,'','Set status…')}</select><select id="bA">${opts(activeUsers().map(u=>[u.id,u.name]),'','Assign to…')}</select><select id="bR">${opts([['__none','— No reviewer —'],...activeUsers().map(u=>[u.id,u.name])],'','Reviewer…')}</select>
-   <input type="date" id="bD"><button class="btn sm" id="bDg">Set due date</button><button class="btn sm" id="bRem">✉ Email reminder to assignees</button><span class="grow"></span><button class="btn sm dan" id="bDel">Delete</button><button class="btn sm" id="bC">Clear</button>`;
+   <input type="date" id="bD"><button class="btn sm" id="bDg">Set due date</button><button class="btn sm" id="bRem">✉ Email reminder to assignees</button><select id="bG">${opts([['Y','Show in grid'],['N','Remove from grid']],'','Compliance grid…')}</select><span class="grow"></span><button class="btn sm dan" id="bDel">Delete</button><button class="btn sm" id="bC">Clear</button>`;
   $('#bRem').onclick=async()=>{const ids=[...SEL].filter(id=>{const t=D.tasks.find(x=>x.id===id);return t&&t.assigneeId&&!isDone(t)});if(!ids.length){toast('No open, assigned tasks selected',true);return}
     const who=[...new Set(ids.map(id=>D.tasks.find(x=>x.id===id).assigneeId))].map(uName);
     if(!await confirmBox(`Email a reminder for ${ids.length} task(s) to: ${who.join(', ')}? Each person gets one email listing their tasks.`,'Send emails',false))return;
     const d=await run('emailReminder',{taskIds:ids});if(d&&d.info)toast(`Emails sent: ${d.info.sent}${d.info.missing.length?' · no email for '+d.info.missing.join(', '):''}`,!!d.info.missing.length)};
   const send=async(patchFn,log)=>{const items=[...SEL].map(id=>({id,patch:patchFn(D.tasks.find(t=>t.id===id)),log}));SEL.clear();await run('patchTasks',{items},`Updated ${items.length} task(s)`)};
   $('#bS').onchange=e=>e.target.value&&send(()=>({status:e.target.value}),'Status → '+e.target.value);
+  $('#bG').onchange=e=>{const v=e.target.value;if(!v)return;const ok=[...SEL].filter(id=>{const t=D.tasks.find(x=>x.id===id);return t&&String(t.genKey||'').includes('|')&&wtDef(t.scope).grid});if(!ok.length){toast('None of the selected tasks is a return with a period (or its type of work never shows in the grid)',true);e.target.value='';return}SEL.clear();run('patchTasks',{items:ok.map(id=>({id,patch:{grid:v}}))},ok.length+' task(s) '+(v==='Y'?'shown in':'removed from')+' grid')};
   $('#bA').onchange=e=>e.target.value&&send(()=>({assigneeId:e.target.value}),'Assigned → '+uName(e.target.value));
   $('#bR').onchange=e=>{const v=e.target.value==='__none'?'':e.target.value;e.target.value&&send(()=>({reviewerId:v}),'Reviewer → '+(v?uName(v):'none'))};
   $('#bDg').onclick=()=>{const v=$('#bD').value;if(!v){toast('Pick a date',true);return}send(()=>({dueDate:v}),'Due date → '+fD(v))};
@@ -842,8 +844,10 @@ function bulkBar(rows){
 }
 async function setStatus(id,st){
   const t=D.tasks.find(x=>x.id===id);if(!t||t.status===st)return;
-  const r=await run('patchTasks',{items:[{id,patch:{status:st}}]},st==='Completed'?'Marked completed':'Status updated');
-  if(!r&&CUR)CUR.update();
+  const was={status:t.status,completedOn:t.completedOn};t.status=st;if(st==='Completed'&&!t.completedOn)t.completedOn=today();if(CUR)CUR.update();
+  toast(st==='Completed'?'Marked completed':'Status updated');
+  try{apply(await call('patchTasks',{items:[{id,patch:{status:st}}]}))}
+  catch(e){Object.assign(t,was);if(CUR)CUR.update();const m=errMsg(e);if(m.indexOf('BOOKS_LOCKED|')===0||m.indexOf('CONFIRM|')===0||m.indexOf('DUP_TASK|')===0)run('patchTasks',{items:[{id,patch:{status:st}}]},'Status updated');else handleErr(e);return}
 }
 VIEWS.board={
   mount(el){el.innerHTML=taskFilterBar(true)+`<div class="board" id="bd"></div><div class="sm mut" style="margin-top:8px">Drag a card to change its status. Click a card to open it.</div>`;bindTaskFilters(this)},
@@ -877,12 +881,12 @@ function taskModal(id,preset={}){
    <label>Reviewer (sign-off)<select name="reviewerId" ${dAll}>${opts([['','— No review required —'],...uo],v.reviewerId)}</select></label>
    <label>Priority<select name="priority" ${dAll}>${opts(PRIORITIES,v.priority)}</select></label>
    <label>Status<select name="status" ${dOwn}>${opts(STATUSES,v.status)}</select></label>
-   <label>ARN / acknowledgement no.<input name="arn" value="${esc(v.arn)}" ${dOwn}></label>
+   <label id="tArnL">${wtDef(v.scope).arn?'ARN / acknowledgement no.':'Observations sent / reference'}<input name="arn" value="${esc(v.arn)}" ${dOwn}></label>
    <label>Completed / filed on<input type="date" name="completedOn" value="${esc(v.completedOn)}" ${dOwn}></label>
    ${fees?`<label>Professional fees (₹, excl. GST)<input type="number" min="0" step="1" name="fees" value="${esc(v.fees??'')}" ${dFee}></label>
    <label class="chk" style="margin-top:18px"><input type="checkbox" name="billable" ${v.billable!==false?'checked':''} ${dFee}> Billable to client</label>`:''}
    <label class="s2">Remarks<textarea name="remarks" rows="2" ${dOwn}>${esc(v.remarks)}</textarea></label>
-   ${ed?`<label>Scope of work<select name="scope">${opts(SCOPES,v.scope||'')}</select></label><label>Budgeted hours<input type="number" min="0" step="0.5" name="budgetHours" value="${esc(v.budgetHours||'')}"></label><label class="chk" style="margin-top:18px"><input type="checkbox" name="udinRequired" ${v.udinRequired?'checked':''}> UDIN required (attest / certificate)</label>`:''}
+   ${ed?`<label>Scope of work<select name="scope">${opts(scopeOpts(),v.scope||'')}</select></label><label>Budgeted hours<input type="number" min="0" step="0.5" name="budgetHours" value="${esc(v.budgetHours||'')}"></label><label class="chk" style="margin-top:18px"><input type="checkbox" name="udinRequired" ${v.udinRequired?'checked':''}> UDIN required (attest / certificate)</label>${t&&String(t.genKey||'').includes('|')?`<label class="chk s2" id="tGridW"><input type="checkbox" name="gridShow" ${t.grid!=='N'?'checked':''}> Show in compliance grid <span class="sm mut">(${esc(gridCodeLbl(t))})</span></label>`:''}`:''}
   </form>
   ${locked?`<div class="note">Billed in <b>${esc(t.invoiceNo)}</b> — fees are locked. Cancel the invoice to change them.</div>`:''}
   ${t&&t.reviewerId&&!ed&&t.reviewerId!==D.me.id?`<div class="note">This task needs sign-off by <b>${esc(uName(t.reviewerId))}</b>. When your work is done, set the status to <b>Under Review</b>.</div>`:''}
@@ -895,10 +899,10 @@ function taskModal(id,preset={}){
   const remR=t&&(ed||t.assigneeId===D.me.id)&&t.status==='Under Review'&&t.reviewerId&&t.reviewerId!==D.me.id?remindBtns(U[t.reviewerId],[t],true,'Remind reviewer'):'';
   const foot=`${t&&ed&&!locked?'<button class="btn dan" id="tDel">Delete</button>':''}${remA}${remR}${t&&ed?'<button class="btn" id="tDup">Duplicate</button>':''}${t&&can('billEdit')&&isDone(t)&&!t.invoiceId&&t.billable!==false&&t.clientId?'<button class="btn teal" id="tBill">Raise invoice</button>':''}<span class="grow"></span><button class="btn" data-x>${canEditAny?'Cancel':'Close'}</button>${canEditAny?'<button class="btn pri" id="tSave">Save</button>':''}`;
   const m=modal(t?esc(t.title)+scopePill(t):'New task',body,foot);
-  {const sc=m.querySelector('[name=scope]'),uc=m.querySelector('[name=udinRequired]');if(sc&&uc)sc.addEventListener('change',()=>{if(sc.value==='SIGNUDIN')uc.checked=true})}
+  {const sc=m.querySelector('[name=scope]'),uc=m.querySelector('[name=udinRequired]'),gw=m.querySelector('#tGridW'),al=m.querySelector('#tArnL');const sync=()=>{if(!sc)return;const d=wtDef(sc.value);if(uc&&d.udin)uc.checked=true;if(gw)gw.style.display=d.grid?'':'none';if(al)al.firstChild.textContent=d.arn?'ARN / acknowledgement no.':'Observations sent / reference'};if(sc){sc.addEventListener('change',sync);sync()}}
   const sv=m.querySelector('#tSave');
   if(sv)sv.onclick=async()=>{
-    const o=formData(m.querySelector('#tf'));if(t)o.id=t.id;
+    const o=formData(m.querySelector('#tf'));if(t)o.id=t.id;if('gridShow' in o){o.grid=o.gridShow&&wtDef(o.scope).grid?'Y':'N';delete o.gridShow}
     if(!t&&!String(o.title).trim()){toast('Enter the task',true);return}
     if(o.fees==='')o.fees='';
     sv.disabled=true;const r=await run('saveTask',{task:o},t?'Task saved':'Task created');sv.disabled=false;if(r)closeModal();
@@ -917,18 +921,18 @@ function taskModal(id,preset={}){
 let CF={q:'',svc:'',inactive:false,kind:''};
 VIEWS.clients={
   mount(el){
-    el.innerHTML=`<div class="bar"><input type="search" id="cq" placeholder="Search name, code, PAN, GSTIN, group…" value="${esc(CF.q)}"><select id="ckind">${opts([['','All clients'],['cons','Consultants only'],['via','Clients via consultants'],['direct','Direct clients']],CF.kind)}</select><select id="csvc">${opts([['','All services'],...SERVICES.map(s=>[s,s])],CF.svc)}</select><label class="sm"><input type="checkbox" id="cin" ${CF.inactive?'checked':''}> Show inactive</label><span class="grow"></span><button class="btn" id="ccopy">Copy for Excel</button>${can('clientsEdit')?'<button class="btn pri" id="cnew">+ Add client</button>':''}</div>
+    el.innerHTML=`<div class="bar"><input type="search" id="cq" placeholder="Search name, trade name, code, PAN, GSTIN, group…" value="${esc(CF.q)}"><select id="ckind">${opts([['','All clients'],['cons','Consultants only'],['via','Clients via consultants'],['direct','Direct clients']],CF.kind)}</select><select id="csvc">${opts([['','All services'],...SERVICES.map(s=>[s,s])],CF.svc)}</select><label class="sm"><input type="checkbox" id="cin" ${CF.inactive?'checked':''}> Show inactive</label><span class="grow"></span><button class="btn" id="ccopy">Copy for Excel</button>${can('clientsEdit')?'<button class="btn pri" id="cnew">+ Add client</button>':''}</div>
     <div class="tw"><table class="t" style="min-width:980px"><thead><tr><th>Code</th><th>Client</th><th>Constitution</th><th>PAN / GSTIN</th><th>Partner / in-charge</th><th>Services</th><th class="num">Open tasks</th>${can('billView')?'<th class="num">Outstanding</th>':''}</tr></thead><tbody id="cb"></tbody></table><div id="ce" class="empty hidden"></div></div>`;
     $('#cq').oninput=e=>{CF.q=e.target.value;this.update()};$('#ckind').onchange=e=>{CF.kind=e.target.value;this.update()};$('#csvc').onchange=e=>{CF.svc=e.target.value;this.update()};$('#cin').onchange=e=>{CF.inactive=e.target.checked;this.update()};
     const n=$('#cnew');if(n)n.onclick=()=>clientModal(null);
-    $('#ccopy').onclick=()=>copyRows([['Code','Client','Constitution','PAN','GSTIN','State','Address','City','PIN','Contact','Phone','Email','Group','Partner','In-charge','Services','Active'],...D.clients.map(c=>[c.code,c.name,c.type,c.pan,c.gstin,STATES[c.stateCode]||'',c.address,c.city,c.pincode,c.contact,c.phone,c.email,c.group,uName(c.partnerId),uName(c.inchargeId),(c.services||[]).join(', '),c.active!==false?'Yes':'No'])],'clients');
+    $('#ccopy').onclick=()=>copyRows([['Code','Client','Trade name','Constitution','PAN','GSTIN','State','Address','City','PIN','Contact','Phone','Email','Group','Partner','In-charge','Services','Active'],...D.clients.map(c=>[c.code,c.name,c.tradeName||'',c.type,c.pan,c.gstin,STATES[c.stateCode]||'',c.address,c.city,c.pincode,c.contact,c.phone,c.email,c.group,uName(c.partnerId),uName(c.inchargeId),(c.services||[]).join(', '),c.active!==false?'Yes':'No'])],'clients');
   },
   update(){
     const q=CF.q.trim().toLowerCase(),bv=can('billView');
     const os={};if(bv){D.invoices.forEach(i=>{if(i.status!=='Cancelled')os[i.clientId]=(os[i.clientId]||0)+i.balance});D.receipts.filter(r=>!r.invoiceId).forEach(r=>os[r.clientId]=(os[r.clientId]||0)-r.amount-r.tds)}
-    const list=D.clients.filter(c=>(CF.inactive||c.active!==false)&&(CF.kind!=='cons'||c.isConsultant)&&(CF.kind!=='via'||c.consultantId)&&(CF.kind!=='direct'||(!c.consultantId&&!c.isConsultant))&&(!CF.svc||(c.services||[]).includes(CF.svc))&&(!q||[c.name,c.code,c.pan,c.gstin,c.group,c.contact].join(' ').toLowerCase().includes(q))).sort((a,b)=>a.name.localeCompare(b.name));
+    const list=D.clients.filter(c=>(CF.inactive||c.active!==false)&&(CF.kind!=='cons'||c.isConsultant)&&(CF.kind!=='via'||c.consultantId)&&(CF.kind!=='direct'||(!c.consultantId&&!c.isConsultant))&&(!CF.svc||(c.services||[]).includes(CF.svc))&&(!q||[c.name,c.tradeName,c.code,c.pan,c.gstin,c.group,c.contact].join(' ').toLowerCase().includes(q))).sort((a,b)=>a.name.localeCompare(b.name));
     $('#cb').innerHTML=list.map(c=>{const ot=D.tasks.filter(t=>t.clientId===c.id&&!isDone(t));const ov=ot.filter(t=>t.dueDate&&days(t.dueDate)<0).length;
-      return `<tr class="click ${c.active===false?'dim':''}" data-id="${c.id}"><td class="mut">${esc(c.code)}</td><td><span class="lnk">${esc(c.name)}</span>${c.isConsultant?' '+pill('Consultant','p-purple'):''}${c.consultantId?`<div class="sm" style="color:var(--purple)">via ${esc(cName(c.consultantId))}${c.billTo==='consultant'?' · billed to consultant':''}</div>`:''}${c.group?`<div class="sm mut">${esc(c.group)}</div>`:''}</td><td>${esc(c.type)}</td><td>${esc(c.pan)}${c.gstin?`<div class="sm mut">${esc(c.gstin)}</div>`:''}</td>
+      return `<tr class="click ${c.active===false?'dim':''}" data-id="${c.id}"><td class="mut">${esc(c.code)}</td><td><span class="lnk">${esc(c.name)}</span>${c.isConsultant?' '+pill('Consultant','p-purple'):''}${c.tradeName?`<div class="sm mut">Trade name: ${esc(c.tradeName)}</div>`:''}${c.consultantId?`<div class="sm" style="color:var(--purple)">via ${esc(cName(c.consultantId))}${c.billTo==='consultant'?' · billed to consultant':''}</div>`:''}${c.group?`<div class="sm mut">${esc(c.group)}</div>`:''}</td><td>${esc(c.type)}</td><td>${esc(c.pan)}${c.gstin?`<div class="sm mut">${esc(c.gstin)}</div>`:''}</td>
       <td>${c.partnerId?esc(uName(c.partnerId)):'—'}<div class="sm mut">${c.inchargeId?esc(uName(c.inchargeId)):''}</div></td><td>${(c.services||[]).map(s=>`<span class="tag">${esc(s)}</span>`).join('')}</td>
       <td class="num">${ot.length}${ov?` <span class="over sm">(${ov} overdue)</span>`:''}</td>${bv?`<td class="num ${os[c.id]>0.5?'over':''}">${os[c.id]?inr(os[c.id],0):'—'}</td>`:''}</tr>`}).join('');
     $('#ce').textContent=D.clients.length?'No clients match.':'No clients yet. Add your first client and tag the services you handle — the Compliance calendar uses these tags.';
@@ -938,7 +942,7 @@ VIEWS.clients={
 };
 function clientModal(id){
   const c=id?C[id]:null,ed=can('clientsEdit'),dis=ed?'':'disabled';
-  const v=c||{code:'',name:'',type:'Company (Private)',pan:'',gstin:'',stateCode:D.settings.firmStateCode||'27',address:'',city:'',pincode:'',contact:'',phone:'',email:'',group:'',partnerId:'',inchargeId:'',services:[],active:true,notes:''};
+  const v=c||{code:'',name:'',tradeName:'',type:'Company (Private)',pan:'',gstin:'',stateCode:D.settings.firmStateCode||'27',address:'',city:'',pincode:'',contact:'',phone:'',email:'',group:'',partnerId:'',inchargeId:'',services:[],active:true,notes:''};
   const sel=new Set(v.services||[]),uo=activeUsers().map(u=>[u.id,u.name]);
   let summary='';
   if(c){const ot=D.tasks.filter(t=>t.clientId===c.id&&!isDone(t)).length;let fin='';
@@ -946,7 +950,8 @@ function clientModal(id){
       fin=` · Billed ${inr(billed,0)} · Outstanding <b class="${bal>0.5?'over':''}">${inr(bal,0)}</b>`}
     summary=`<div class="note" style="margin:0 0 12px">Open tasks: <b>${ot}</b>${fin}</div>`}
   const body=summary+`<form class="f" id="cf" onsubmit="return false">
-   <label class="s2">Client name (as per PAN / registration) *<input name="name" value="${esc(v.name)}" ${dis}></label>
+   <label class="s2">Client name (legal name, as per PAN / GST registration) *<input name="name" value="${esc(v.name)}" ${dis}></label>
+   <label class="s2">Trade name <span style="font-weight:400">– if the client (e.g. a proprietor) operates under a separate trade/business name on their GST registration</span><input name="tradeName" value="${esc(v.tradeName||'')}" ${dis} placeholder="Leave blank if same as client name"></label>
    <label>Client code<input name="code" value="${esc(v.code)}" ${dis} placeholder="Auto if blank"></label>
    <label>Constitution<select name="type" ${dis}>${opts(CLIENT_TYPES,v.type)}</select></label>
    <label>PAN<input name="pan" value="${esc(v.pan)}" maxlength="10" style="text-transform:uppercase" ${dis}></label>
@@ -971,16 +976,22 @@ function clientModal(id){
    ${can('billView')?`<label>Retainer fee (₹, excl. GST)<input type="number" min="0" name="retainerAmount" value="${esc(v.retainerAmount||'')}" ${dis}></label><label>Retainer frequency<select name="retainerFreq" ${dis}>${opts([['','No retainer'],['Monthly','Monthly'],['Quarterly','Quarterly']],v.retainerFreq||'')}</select></label><label class="s2">Retainer description on invoice<input name="retainerDesc" value="${esc(v.retainerDesc||'')}" ${dis} placeholder="Retainership fees – accounting, GST & TDS compliance"></label>`:''}
    ${can('billView')?`<div class="s2"><div class="sm mut" style="font-weight:600;margin-bottom:4px">CLIENT-SPECIFIC FEES (override the standard fee)</div><div id="fmL"></div>${ed?'<button class="btn sm" type="button" id="fmAdd" style="margin-top:6px">+ Add fee</button>':''}</div>`:''}
    <label class="s2">Services handled<div class="chips" id="chips">${SERVICES.map(s=>`<span class="chip ${sel.has(s)?'on':''}" data-s="${esc(s)}">${esc(s)}</span>`).join('')}</div></label>
+   <div class="s2" id="rwfW"><div class="sm mut" style="font-weight:600;margin-bottom:4px">RETURNS WE FILE <span style="font-weight:400">– untick a return filed by someone else; it then stays out of the compliance grid, calendar and auto-created tasks</span></div><div id="rwf" class="chips"></div></div>
    <label class="s2">Notes<textarea name="notes" rows="2" ${dis}>${esc(v.notes)}</textarea></label></form>`;
   const foot=`${c&&can('clientDelete')?'<button class="btn dan" id="cDel">Delete</button>':''}${c?waBtn(c.phone,`Dear ${c.contact||c.name},\n\n\n${firmSign()}`):''}${c&&can('clientsEdit')?`<button class="btn" id="cLink">${c.isConsultant?'Consultant link':'Upload link'}</button>`:''}${c&&can('accView')?'<button class="btn" id="cAcc">Engagement acceptance</button>':''}${c?'<button class="btn" id="cTasks">View tasks</button>':''}${c&&can('billView')?'<button class="btn" id="cSoa">Statement of account</button>':''}<span class="grow"></span><button class="btn" data-x>${ed?'Cancel':'Close'}</button>${ed?'<button class="btn pri" id="cSave">Save</button>':''}`;
-  const m=modal(c?esc(c.name):'New client',body,foot);
-  if(ed){$$('.chip',m).forEach(ch=>ch.onclick=()=>{const s=ch.dataset.s;sel.has(s)?sel.delete(s):sel.add(s);ch.classList.toggle('on')});
+  const m=modal(c?esc(c.name)+(c.tradeName?' ('+esc(c.tradeName)+')':''):'New client',body,foot);
+  const skip=new Set((c&&c.skipCodes)||[]);
+  const rwfDraw=()=>{const L=TPL.filter(t=>t.svc.some(x=>sel.has(x)));const w=m.querySelector('#rwfW');w.style.display=L.length?'':'none';
+    m.querySelector('#rwf').innerHTML=L.map(t=>`<label class="chk" style="margin:2px 14px 2px 0;font-weight:400" title="${esc(t.note||'')}"><input type="checkbox" data-rc="${esc(t.code)}" ${skip.has(t.code)?'':'checked'} ${dis}> ${esc(t.name)}</label>`).join('');
+    $$('[data-rc]',m).forEach(x=>x.onchange=()=>{x.checked?skip.delete(x.dataset.rc):skip.add(x.dataset.rc)})};
+  rwfDraw();
+  if(ed){$$('#chips .chip',m).forEach(ch=>ch.onclick=()=>{const s=ch.dataset.s;sel.has(s)?sel.delete(s):sel.add(s);ch.classList.toggle('on');rwfDraw()});
     m.querySelector('#cgst').oninput=e=>{const g=e.target.value.trim();if(g.length>=2&&STATES[g.slice(0,2)])m.querySelector('#cst').value=g.slice(0,2)}}
-  let fm=Object.entries((c&&c.feeMap)||{});const fmDraw=()=>{const el=m.querySelector('#fmL');if(!el)return;el.innerHTML=fm.map(([k,v],i)=>`<div style="display:flex;gap:8px;margin:3px 0"><select data-fk="${i}" ${dis} style="flex:1">${opts([...TPL.map(t=>[t.code,t.name]),['#SIGN','Sign only (any work)'],['#SIGNUDIN','Sign + UDIN (any work)']],k)}</select><input type="number" data-fv="${i}" value="${esc(v)}" ${dis} style="width:120px;text-align:right">${ed?`<button class="btn sm" type="button" data-fr="${i}">✕</button>`:''}</div>`).join('')||'<div class="sm mut">Standard fees apply.</div>';
+  let fm=Object.entries((c&&c.feeMap)||{});const fmDraw=()=>{const el=m.querySelector('#fmL');if(!el)return;el.innerHTML=fm.map(([k,v],i)=>`<div style="display:flex;gap:8px;margin:3px 0"><select data-fk="${i}" ${dis} style="flex:1">${opts([...TPL.map(t=>[t.code,t.name]),...feeScopes()],k)}</select><input type="number" data-fv="${i}" value="${esc(v)}" ${dis} style="width:120px;text-align:right">${ed?`<button class="btn sm" type="button" data-fr="${i}">✕</button>`:''}</div>`).join('')||'<div class="sm mut">Standard fees apply.</div>';
     $$('[data-fk]',el).forEach(x=>x.onchange=()=>fm[+x.dataset.fk][0]=x.value);$$('[data-fv]',el).forEach(x=>x.oninput=()=>fm[+x.dataset.fv][1]=x.value);$$('[data-fr]',el).forEach(x=>x.onclick=()=>{fm.splice(+x.dataset.fr,1);fmDraw()})};fmDraw();
   const fa=m.querySelector('#fmAdd');if(fa)fa.onclick=()=>{fm.push([TPL[0].code,'']);fmDraw()};
   const cSync=()=>{const isC=m.querySelector('#cIsC').checked;$$('.cvia',m).forEach(x=>x.style.display=isC?'none':'flex');$$('.ccons',m).forEach(x=>x.style.display=isC?'flex':'none')};cSync();m.querySelector('#cIsC').addEventListener('change',cSync);
-  const s=m.querySelector('#cSave');if(s)s.onclick=async()=>{const o=formData(m.querySelector('#cf'));o.active=o.active!=='0';o.services=[...sel];if(can('billView')){o.feeMap={};fm.forEach(([k,v])=>{if(Number(v)>0)o.feeMap[k]=Number(v)})}if(c)o.id=c.id;s.disabled=true;const r=await run('saveClient',{client:o},'Client saved');s.disabled=false;if(r)closeModal()};
+  const s=m.querySelector('#cSave');if(s)s.onclick=async()=>{const o=formData(m.querySelector('#cf'));o.active=o.active!=='0';o.services=[...sel];{const app=new Set(TPL.filter(t=>t.svc.some(x=>sel.has(x))).map(t=>t.code));o.skipCodes=[...skip].filter(x=>app.has(x))}if(can('billView')){o.feeMap={};fm.forEach(([k,v])=>{if(Number(v)>0)o.feeMap[k]=Number(v)})}if(c)o.id=c.id;s.disabled=true;const r=await run('saveClient',{client:o},'Client saved');s.disabled=false;if(r)closeModal()};
   const d=m.querySelector('#cDel');if(d)d.onclick=async()=>{if(await confirmBox(`Delete client “${c.name}”? Tip: mark Inactive instead to keep history.`,'Delete'))await run('deleteClient',{id:c.id},'Client deleted');else clientModal(c.id)};
   const vt=m.querySelector('#cTasks');if(vt)vt.onclick=()=>{closeModal();tasksGo({client:c.id})};
   const so=m.querySelector('#cSoa');if(so)so.onclick=()=>statementModal(c.id);
@@ -1019,7 +1030,7 @@ VIEWS.calendar={
   period(){const t=this.tpl();if(t.freq==='M'){const m=$('#gM').value;return m?{key:m,label:monthLbl(m),m}:null}const fy=+$('#gF').value;if(t.freq==='Q'){const q=+$('#gQ').value;return{key:fyLong(fy)+'-Q'+q,label:`Q${q} FY ${fyLong(fy)}`,fy,q}}return{key:fyLong(fy),label:`FY ${fyLong(fy)}`,fy}},
   due(t,p){if(!p)return'';if(t.freq==='M'){const [y,m]=p.m.split('-').map(Number);if(t.march&&m===3)return ymd(new Date(y,t.march[0]-1,t.march[1]));return ymd(new Date(y,m,t.day))}const [mo,d,yo]=t.freq==='Q'?t.q[p.q-1]:t.a;return ymd(new Date(p.fy+yo,mo-1,d))},
   gid(c,t,p){return `${c}__${t.code}__${p.key}`.replace(/[^A-Za-z0-9_\-]/g,'-')},
-  clients(){const t=this.tpl(),all=$('#gAll').checked;return activeClients().filter(c=>all||(c.services||[]).some(s=>t.svc.includes(s)))},
+  clients(){const t=this.tpl(),all=$('#gAll').checked;return activeClients().filter(c=>all||((c.services||[]).some(s=>t.svc.includes(s))&&!(c.skipCodes||[]).includes(t.code)))},
   exists(id){return D.tasks.some(x=>x.id===id)},
   update(){
     const t=this.tpl(),p=this.period();
@@ -1138,12 +1149,12 @@ VIEWS.invoices={
   }
 };
 function payPill(i){if(i.status==='Opening'&&i.payStatus!=='Paid')return pill('Opening bal. · '+i.payStatus,'p-gray');if(i.payStatus==='Cancelled')return pill('Cancelled','p-red');if(i.payStatus==='Paid')return pill('Paid','p-green');const od=days(i.dueDate)<0;return pill(i.payStatus+(od?' · overdue':''),od?'p-red':(i.payStatus==='Part paid'?'p-blue':'p-amber'))}
-function regRows(rows){return [['Invoice no.','Date','Client','Client GSTIN','Place of supply','Taxable value','CGST','SGST','IGST','Reimbursements','Round off','Invoice total','Received/settled','Balance','Status'],...rows.map(i=>[i.number,i.date,i.clientName,i.clientGstin,i.placeOfSupply+' '+(STATES[i.placeOfSupply]||''),i.status==='Cancelled'?0:i.taxable,i.status==='Cancelled'?0:i.cgst,i.status==='Cancelled'?0:i.sgst,i.status==='Cancelled'?0:i.igst,i.status==='Cancelled'?0:i.reimbTotal,i.status==='Cancelled'?0:i.roundOff,i.status==='Cancelled'?0:i.total,i.settled,i.balance,i.payStatus])]}
+function regRows(rows){return [['Invoice no.','Date','Client','Client GSTIN','Place of supply','Subtotal','Discount %','Discount ₹','Taxable value','CGST','SGST','IGST','Reimbursements','Round off','Invoice total','Received/settled','Balance','Status'],...rows.map(i=>[i.number,i.date,i.clientName,i.clientGstin,i.placeOfSupply+' '+(STATES[i.placeOfSupply]||''),i.status==='Cancelled'?0:(i.subtotal||i.taxable),i.status==='Cancelled'?0:(i.discountPct||0),i.status==='Cancelled'?0:(i.discountAmt||0),i.status==='Cancelled'?0:i.taxable,i.status==='Cancelled'?0:i.cgst,i.status==='Cancelled'?0:i.sgst,i.status==='Cancelled'?0:i.igst,i.status==='Cancelled'?0:i.reimbTotal,i.status==='Cancelled'?0:i.roundOff,i.status==='Cancelled'?0:i.total,i.settled,i.balance,i.payStatus])]}
 
 function invoiceBuilder(pre){
   const S=D.settings,gstOn=()=>gstOnDate($('#ivD')?$('#ivD').value:today()),rate=Number(S.gstRate||18),firmSt=String(S.firmStateCode||'27').padStart(2,'0');
-  let st={clientId:pre.clientId||'',lines:[],exp:new Set(pre.expenseIds||[]),showAll:false};
-  const addTaskLine=t=>{if(st.lines.some(l=>l.taskId===t.id))return;st.lines.push({taskId:t.id,desc:(st.clientId&&t.clientId!==st.clientId?cName(t.clientId)+' – ':'')+t.title+(t.period?' – '+t.period:'')+(t.scope==='SIGN'?' (review & signing)':t.scope==='SIGNUDIN'?' (review & signing with UDIN)':'')+((t.subs||[]).length?' incl. '+t.subs.map(x=>x.title+(x.period?' – '+x.period:'')).join(', '):''),sac:S.defaultSac||'9982',amount:Number(t.fees)||0})};
+  let st={clientId:pre.clientId||'',lines:[],exp:new Set(pre.expenseIds||[]),showAll:false,discountAmt:0,discountPct:0};
+  const addTaskLine=t=>{if(st.lines.some(l=>l.taskId===t.id))return;st.lines.push({taskId:t.id,desc:(st.clientId&&t.clientId!==st.clientId?cName(t.clientId)+' – ':'')+t.title+(t.period?' – '+t.period:'')+(t.scope&&wtDef(t.scope).inv?' ('+wtDef(t.scope).inv+')':'')+((t.subs||[]).length?' incl. '+t.subs.map(x=>x.title+(x.period?' – '+x.period:'')).join(', '):''),sac:S.defaultSac||'9982',amount:Number(t.fees)||0})};
   if(pre.taskIds)pre.taskIds.forEach(id=>{const t=D.tasks.find(x=>x.id===id);if(t)addTaskLine(t)});
   const m=modal('New invoice',`<div id="ivb"></div>`,`<span class="sm mut">Invoice number is allotted automatically on saving (${esc(S.invoicePrefix||'INV')}/${fyLbl(fyStart())}/…)</span><span class="grow"></span><button class="btn" data-x>Cancel</button><button class="btn pri" id="ivGo">Issue invoice</button>`,'wide');
   const draw=()=>{
@@ -1166,7 +1177,8 @@ function invoiceBuilder(pre){
        ${tasks.length?`<table class="t"><tbody>${tasks.map(t=>`<tr><td style="width:28px"><input type="checkbox" data-t="${t.id}" ${st.lines.some(l=>l.taskId===t.id)?'checked':''}></td><td>${c.isConsultant&&t.clientId!==c.id?`<b>${esc(cName(t.clientId))}</b> – `:''}${esc(t.title)} <span class="mut sm">${esc(t.period)}</span></td><td>${stPill(t.status)}</td><td class="num">${Number(t.fees)>0?inr(t.fees,0):'<span class="mut sm">fee not set</span>'}</td></tr>`).join('')}</tbody></table>`:'<div class="mut sm">No unbilled tasks for this client.</div>'}</div>
       <div class="sub"><h4>Fee lines (taxable${gstOn()?' @ '+rate+'%':''})</h4><table class="t lines"><thead><tr><th>Description of service</th><th style="width:110px">SAC</th><th style="width:150px" class="num">Amount (₹)</th><th style="width:40px"></th></tr></thead><tbody>
        ${st.lines.map((l,i)=>`<tr><td><input data-l="${i}" data-k="desc" value="${esc(l.desc)}"></td><td><input data-l="${i}" data-k="sac" value="${esc(l.sac)}"></td><td><input data-l="${i}" data-k="amount" type="number" step="0.01" value="${l.amount}" style="text-align:right"></td><td><button class="btn sm" data-rm="${i}">✕</button></td></tr>`).join('')}
-       </tbody></table><button class="btn sm" id="ivAdd" style="margin-top:6px">+ Add fee line</button></div>
+       </tbody></table><button class="btn sm" id="ivAdd" style="margin-top:6px">+ Add fee line</button>
+       <div class="bar" style="margin-top:10px"><label class="sm mut">Discount %<input id="ivDpct" type="number" step="0.01" min="0" value="${st.discountPct||0}" style="width:90px;text-align:right"></label><label class="sm mut">Discount ₹<input id="ivDamt" type="number" step="0.01" min="0" value="${st.discountAmt||0}" style="width:120px;text-align:right"></label><span class="sm mut">applied to fees before GST</span></div></div>
       <div class="sub"><h4>Reimbursements – paid on client’s behalf (outside taxable value)</h4>
        ${exps.length?`<table class="t"><tbody>${exps.map(e=>`<tr><td style="width:28px"><input type="checkbox" data-e="${e.id}" ${st.exp.has(e.id)?'checked':''}></td><td>${fD(e.date)}</td><td>${e.clientId!==c.id?`<b>${esc(cName(e.clientId))}</b> – `:''}${esc(e.type)}${e.description?' – '+esc(e.description):''}<div class="sm mut">${esc(e.reference)}</div></td><td class="num">${inr(e.amount)}</td></tr>`).join('')}</tbody></table>`:'<div class="mut sm">No unbilled reimbursable expenses for this client. Record them under Expenses & claims.</div>'}</div>
       <div class="sub" id="ivTot"></div>`:'<div class="empty">Select a client to see unbilled tasks and expenses.</div>'}`;
@@ -1180,14 +1192,18 @@ function invoiceBuilder(pre){
     $$('[data-rm]',m).forEach(b=>b.onclick=()=>{st.lines.splice(+b.dataset.rm,1);draw()});
     $('#ivAdd').onclick=()=>{st.lines.push({taskId:'',desc:'',sac:S.defaultSac||'9982',amount:0});draw();const ins=$$('[data-k=desc]',m);ins[ins.length-1].focus()};
     $('#ivPos').onchange=totals;$('#ivD').addEventListener('change',totals);
+    const subtotalNow=()=>r2(st.lines.reduce((a,l)=>a+Number(l.amount||0),0));
+    $('#ivDpct').oninput=e=>{const sub=subtotalNow();st.discountPct=Math.max(0,Number(e.target.value||0));st.discountAmt=sub>0?r2(sub*st.discountPct/100):0;$('#ivDamt').value=st.discountAmt;totals()};
+    $('#ivDamt').oninput=e=>{const sub=subtotalNow();st.discountAmt=Math.max(0,Number(e.target.value||0));st.discountPct=sub>0?r2(st.discountAmt*100/sub):0;$('#ivDpct').value=st.discountPct;totals()};
     totals();
   };
   const totals=()=>{
     const el=$('#ivTot');if(!el)return;
-    const taxable=r2(st.lines.reduce((a,l)=>a+Number(l.amount||0),0));const pos=$('#ivPos').value;
+    const subtotal=r2(st.lines.reduce((a,l)=>a+Number(l.amount||0),0));
+    const discountAmt=Math.min(st.discountAmt||0,subtotal);const taxable=r2(subtotal-discountAmt);const pos=$('#ivPos').value;
     let cg=0,sg=0,ig=0;if(gstOn()){if(pos===firmSt){cg=r2(taxable*rate/200);sg=cg}else ig=r2(taxable*rate/100)}
     const re=r2(D.expenses.filter(e=>st.exp.has(e.id)).reduce((a,e)=>a+e.amount,0));const g=taxable+cg+sg+ig+re,tot=Math.round(g),ro=r2(tot-g);
-    el.innerHTML=`<div class="tot"><div><span>Professional fees (taxable value)</span><span>${amt(taxable)}</span></div>${gstOn()?(pos===firmSt?`<div><span>CGST @ ${rate/2}%</span><span>${amt(cg)}</span></div><div><span>SGST @ ${rate/2}%</span><span>${amt(sg)}</span></div>`:`<div><span>IGST @ ${rate}%</span><span>${amt(ig)}</span></div>`):'<div class="mut sm"><span>GST not charged — firm GSTIN not set in Firm settings</span></div>'}
+    el.innerHTML=`<div class="tot"><div><span>Professional fees (subtotal)</span><span>${amt(subtotal)}</span></div>${discountAmt>0?`<div><span>Discount${st.discountPct?' ('+st.discountPct+'%)':''}</span><span>− ${amt(discountAmt)}</span></div><div><span>Taxable value</span><span>${amt(taxable)}</span></div>`:''}${gstOn()?(pos===firmSt?`<div><span>CGST @ ${rate/2}%</span><span>${amt(cg)}</span></div><div><span>SGST @ ${rate/2}%</span><span>${amt(sg)}</span></div>`:`<div><span>IGST @ ${rate}%</span><span>${amt(ig)}</span></div>`):'<div class="mut sm"><span>GST not charged — firm GSTIN not set in Firm settings</span></div>'}
      <div><span>Reimbursements (pure agent)</span><span>${amt(re)}</span></div><div><span>Round off</span><span>${amt(ro)}</span></div><div class="gt"><span>Invoice total</span><span>${inr(tot)}</span></div><div class="sm mut" style="display:block;text-align:right">Rupees ${words(tot)} only</div>${gstOn()?'':`<div class="sm" style="display:block;text-align:right;color:var(--amber)">GST not charged – ${gstReg()?'invoice date is before GST registration ('+fD(S.gstRegDate)+')':'firm is not registered under GST'}</div>`}</div>`;
   };
   draw();
@@ -1197,7 +1213,7 @@ function invoiceBuilder(pre){
     if(st.lines.some(l=>!String(l.desc).trim()&&Number(l.amount))){toast('A fee line has an amount but no description',true);return}
     if(!lines.length&&!st.exp.size){toast('Add a fee line or select a reimbursement',true);return}
     const b=m.querySelector('#ivGo');b.disabled=true;b.textContent='Issuing…';
-    const d=await run('createInvoice',{clientId:st.clientId,date:$('#ivD').value,dueDate:$('#ivDue').value,placeOfSupply:$('#ivPos').value,narration:$('#ivN').value,lines,expenseIds:[...st.exp]});
+    const d=await run('createInvoice',{clientId:st.clientId,date:$('#ivD').value,dueDate:$('#ivDue').value,placeOfSupply:$('#ivPos').value,narration:$('#ivN').value,lines,expenseIds:[...st.exp],discountAmt:st.discountAmt||0,discountPct:st.discountPct||0});
     b.disabled=false;b.textContent='Issue invoice';
     if(d&&d.info&&d.info.id){toast('Invoice '+d.info.number+' issued');invoiceView(d.info.id)}
   };
@@ -1227,14 +1243,14 @@ function invoiceDoc(i){
   return `<div class="doc inv">${i.status==='Cancelled'?'<div class="wm">CANCELLED</div>':''}
    <div class="dh">${firmBlock({gst})}<div class="dt"><div class="ttl">${gst?'TAX INVOICE':'INVOICE'}</div><div class="small">Original for recipient</div>
     <table class="dmeta"><tr><td>Invoice no.</td><td><b>${esc(i.number)}</b></td></tr><tr><td>Invoice date</td><td>${fD(i.date)}</td></tr><tr><td>Due date</td><td>${fD(i.dueDate)}</td></tr></table></div></div>
-   <div class="two"><div class="box"><div class="lbl">Billed to</div><b style="font-size:13.5px">${esc(i.clientName)}</b>${i.clientAddress?`<div>${esc(i.clientAddress)}</div>`:''}${i.clientGstin?`<div>GSTIN: <b>${esc(i.clientGstin)}</b></div>`:''}${c.pan?`<div>PAN: ${esc(c.pan)}</div>`:''}</div>
+   <div class="two"><div class="box"><div class="lbl">Billed to</div><b style="font-size:13.5px">${esc(i.clientName)}</b>${i.clientTradeName?`<div>Trade name: ${esc(i.clientTradeName)}</div>`:''}${i.clientAddress?`<div>${esc(i.clientAddress)}</div>`:''}${i.clientGstin?`<div>GSTIN: <b>${esc(i.clientGstin)}</b></div>`:''}${c.pan?`<div>PAN: ${esc(c.pan)}</div>`:''}</div>
     <div class="box"><div class="lbl">Supply details</div><table class="meta">${T('Place of supply',pos)}${T('Nature of supply','Professional services')}${gst?T('GST','@ '+rate+'% · '+(intra?'CGST + SGST':'IGST'))+T('Reverse charge','No'):T('GST','Not applicable')}</table></div></div>
    ${i.narration?`<div style="margin:2px 0 6px"><i>${esc(i.narration)}</i></div>`:''}
    ${i.lines.length?`<table class="lt"><thead><tr><th style="width:34px">#</th><th>Description of services</th><th style="width:80px">SAC</th><th style="width:130px;text-align:right">Amount (₹)</th></tr></thead><tbody>${i.lines.map((l,n)=>`<tr><td>${n+1}</td><td>${esc(l.desc)}</td><td>${esc(l.sac)}</td><td style="text-align:right">${amt(l.amount)}</td></tr>`).join('')}</tbody></table>`:''}
    ${i.expenseLines.length?`<div style="margin-top:8px"><b>Reimbursement of expenses incurred on your behalf</b> <span class="small">(at actuals${gst?'; as pure agent – not part of the value of taxable supply, Rule 33, CGST Rules, 2017':''})</span></div>
     <table><thead><tr><th style="width:34px">#</th><th style="width:95px">Date</th><th>Particulars</th><th style="width:130px;text-align:right">Amount (₹)</th></tr></thead><tbody>${i.expenseLines.map((x,n)=>`<tr><td>${n+1}</td><td>${fD(x.date)}</td><td>${esc(x.desc)}</td><td style="text-align:right">${amt(x.amount)}</td></tr>`).join('')}</tbody></table>`:''}
    <div class="sumg"><div><div class="lbl">Amount in words</div><div><b>Rupees ${words(i.total)} Only</b></div>${note?`<div class="gstnote">${note}</div>`:''}</div>
-    <table class="totals"><tbody>${i.lines.length?T(gst?'Taxable value':'Professional fees',amt(i.taxable)):''}${gst?(intra?T('CGST @ '+rate/2+'%',amt(i.cgst))+T('SGST @ '+rate/2+'%',amt(i.sgst)):T('IGST @ '+rate+'%',amt(i.igst))):''}${i.expenseLines.length?T('Reimbursements',amt(i.reimbTotal)):''}${i.roundOff?T('Round off',amt(i.roundOff)):''}${T('Invoice total','₹ '+amt(i.total),'gt')}</tbody></table></div>
+    <table class="totals"><tbody>${i.discountAmt>0?T('Professional fees (subtotal)',amt(i.subtotal))+T('Discount'+(i.discountPct?' ('+i.discountPct+'%)':''),'− '+amt(i.discountAmt)):''}${i.lines.length?T(gst?'Taxable value':'Professional fees',amt(i.taxable)):''}${gst?(intra?T('CGST @ '+rate/2+'%',amt(i.cgst))+T('SGST @ '+rate/2+'%',amt(i.sgst)):T('IGST @ '+rate+'%',amt(i.igst))):''}${i.expenseLines.length?T('Reimbursements',amt(i.reimbTotal)):''}${i.roundOff?T('Round off',amt(i.roundOff)):''}${T('Invoice total','₹ '+amt(i.total),'gt')}</tbody></table></div>
    <div class="two" style="margin-top:16px"><div class="box"><div class="lbl">Payment details</div><div class="pay"><div class="small" style="flex:1;line-height:1.6">${payLines()||'—'}<br><span style="color:#555">Please quote the invoice number with your payment.</span></div>${upiQr(qrAmt,'Invoice '+i.number)}</div></div>
     <div class="box"><div class="lbl">Terms &amp; conditions</div><div class="small" style="line-height:1.6">${esc(S.invoiceTerms||'').replace(/\n/g,'<br>')}</div></div></div>
    ${sigBlock()}
@@ -1425,7 +1441,7 @@ function soaData(cid,from,to){
 function soaDoc(cid,from,to){
   const s=soaData(cid,from,to),c=C[cid]||{};const bal=v=>amt(Math.abs(v))+(v>=0?' Dr':' Cr');
   return `<div class="doc"><div class="dh">${firmBlock()}<div class="dt"><div class="ttl">STATEMENT OF ACCOUNT</div><div class="small">${fD(from)} to ${fD(to)}</div></div></div>
-   <div class="box" style="margin-bottom:10px"><b>${esc(c.name||'')}</b><div>${esc([c.address,c.city,c.pincode].filter(Boolean).join(', '))}</div>${c.gstin?`<div>GSTIN: ${esc(c.gstin)}</div>`:''}</div>
+   <div class="box" style="margin-bottom:10px"><b>${esc(c.name||'')}</b>${c.tradeName?`<div>Trade name: ${esc(c.tradeName)}</div>`:''}<div>${esc([c.address,c.city,c.pincode].filter(Boolean).join(', '))}</div>${c.gstin?`<div>GSTIN: ${esc(c.gstin)}</div>`:''}</div>
    <table><thead><tr><th style="width:95px">Date</th><th>Particulars</th><th style="width:110px;text-align:right">Debit (₹)</th><th style="width:110px;text-align:right">Credit (₹)</th><th style="width:130px;text-align:right">Balance (₹)</th></tr></thead><tbody>
    <tr><td></td><td><b>Opening balance</b></td><td></td><td></td><td style="text-align:right">${bal(s.open)}</td></tr>
    ${s.rows.map(r=>`<tr><td>${fD(r.date)}</td><td>${esc(r.part)}</td><td style="text-align:right">${r.dr?amt(r.dr):''}</td><td style="text-align:right">${r.cr?amt(r.cr):''}</td><td style="text-align:right">${bal(r.bal)}</td></tr>`).join('')}
@@ -1512,12 +1528,26 @@ VIEWS.settings={
       <div class="note">Emails go to each user’s email address (Users & roles). Backups are dated copies of the whole Google Sheet in the Drive folder “Practice Manager Backups”.</div></div></div>
      <div class="card" style="margin-bottom:14px"><div class="hd"><h3>Tally ledger names (for Tally export)</h3><span class="sm mut" style="margin-left:auto">Must match the ledger names in your Tally company exactly</span></div><div class="bd"><div class="f three">
       ${Object.entries({tallyIncome:'Professional fees (income)',tallyCgst:'Output CGST',tallySgst:'Output SGST',tallyIgst:'Output IGST',tallyReimb:'Reimbursements recovered',tallyRound:'Round off',tallyBank:'Bank ledger for receipts',tallyTds:'TDS receivable',tallyWriteoff:'Write-off / discount',tallyDebtorGroup:'Group for party ledgers'}).map(([k,l])=>`<label>${l}<input name="${k}" value="${esc(S[k]||'')}" placeholder="${esc(TALLY_DEF[k])}"></label>`).join('')}</div></div></div>
+     <div class="card" style="margin-bottom:14px"><div class="hd"><h3>Types of work</h3><span class="sm mut" style="margin-left:auto">Shown in the task form and the consultant request form. Set the fee for each type in Standard fees below (after saving).</span></div><div class="bd">
+      <table class="t" style="box-shadow:none"><thead><tr><th>Type of work</th><th>Checklist (one item per line)</th><th style="width:90px">Needs UDIN</th><th style="width:90px">Files return (ARN)</th><th style="width:90px">Can show in grid</th><th style="width:40px"></th></tr></thead><tbody id="wtB"></tbody></table>
+      <button type="button" class="btn sm" id="wtAdd" style="margin-top:8px">+ Add a type of work</button></div></div>
      <div class="card" style="margin-bottom:14px"><div class="hd"><h3>Standard fees per compliance (₹, excl. GST)</h3><span class="sm mut" style="margin-left:auto">Used when tasks are created from the Compliance calendar. A client-specific fee (client master) overrides it.</span></div>
-      <div class="bd" style="columns:2;column-gap:24px">${TPL.map(t=>`<div style="display:flex;gap:8px;align-items:center;padding:3px 0;break-inside:avoid"><span style="flex:1" class="sm">${esc(t.name)}</span><input type="number" min="0" data-sf="${t.code}" value="${esc(stdFees()[t.code]||'')}" style="width:110px;text-align:right"></div>`).join('')}${[['#SIGN','Sign only (any work, consultant requests)'],['#SIGNUDIN','Sign + UDIN (any work, consultant requests)']].map(([k,l])=>`<div style="display:flex;gap:8px;align-items:center;padding:3px 0;break-inside:avoid"><span style="flex:1" class="sm"><b>${l}</b></span><input type="number" min="0" data-sf="${k}" value="${esc(stdFees()[k]||'')}" style="width:110px;text-align:right"></div>`).join('')}</div></div>
+      <div class="bd" style="columns:2;column-gap:24px">${TPL.map(t=>`<div style="display:flex;gap:8px;align-items:center;padding:3px 0;break-inside:avoid"><span style="flex:1" class="sm">${esc(t.name)}</span><input type="number" min="0" data-sf="${t.code}" value="${esc(stdFees()[t.code]||'')}" style="width:110px;text-align:right"></div>`).join('')}${[...feeScopes()].map(([k,l])=>`<div style="display:flex;gap:8px;align-items:center;padding:3px 0;break-inside:avoid"><span style="flex:1" class="sm"><b>${l}</b></span><input type="number" min="0" data-sf="${k}" value="${esc(stdFees()[k]||'')}" style="width:110px;text-align:right"></div>`).join('')}</div></div>
      <div class="bar"><span class="grow"></span><button class="btn pri" id="sSave">Save settings</button></div></form>`;
     $$('#acCodes .chip').forEach(ch=>ch.onclick=()=>ch.classList.toggle('on'));
+    let WTE=(WT_C||[]).map(w=>({k:w.k,name:w.name,ck:(w.ck||[]).join('\n'),udin:!!w.udin,arn:!!w.arn,grid:!!w.grid}));
+    {const full=(()=>{try{return JSON.parse(S.workTypes||'[]')}catch(e){return[]}})();WTE.forEach(w=>{const f=full.find(x=>x.k===w.k);if(f)w.ck=(f.ck||[]).join('\n')})}
+    const yn=v=>v?'✓':'–';
+    const wtDraw=()=>{$('#wtB').innerHTML=WT_BUILT.map(w=>`<tr class="dim"><td><b>${esc(w.name)}</b> <span class="sm mut">built-in</span></td><td class="sm mut">${w.k==='VERIFY'?'Draft return received · 26AS/AIS matched · Heads & deductions · Tax & refund · Observations shared':w.k?'Standard checklist':'—'}</td><td>${yn(w.udin)}</td><td>${yn(w.arn)}</td><td>${yn(w.grid)}</td><td></td></tr>`).join('')+
+      WTE.map((w,i)=>`<tr><td><input data-wn="${i}" value="${esc(w.name)}" maxlength="40" placeholder="e.g. Review & certify"></td><td><textarea data-wc="${i}" rows="2" placeholder="Items to collect / check">${esc(w.ck)}</textarea></td><td><input type="checkbox" data-wu="${i}" ${w.udin?'checked':''}></td><td><input type="checkbox" data-wa="${i}" ${w.arn?'checked':''}></td><td><input type="checkbox" data-wg="${i}" ${w.grid?'checked':''}></td><td><button type="button" class="btn sm" data-wx="${i}" title="Remove">✕</button></td></tr>`).join('');
+      $$('#wtB [data-wn]').forEach(x=>x.oninput=()=>WTE[+x.dataset.wn].name=x.value);$$('#wtB [data-wc]').forEach(x=>x.oninput=()=>WTE[+x.dataset.wc].ck=x.value);
+      [['wu','udin'],['wa','arn'],['wg','grid']].forEach(([a,f])=>$$('#wtB [data-'+a+']').forEach(x=>x.onchange=()=>WTE[+x.dataset[a]][f]=x.checked));
+      $$('#wtB [data-wx]').forEach(x=>x.onclick=()=>{const w=WTE[+x.dataset.wx];const n=w.k?D.tasks.filter(t=>t.scope===w.k&&!isDone(t)).length:0;if(n){toast('“'+w.name+'” is used in '+n+' open task(s) – change those tasks first',true);return}WTE.splice(+x.dataset.wx,1);wtDraw()})};
+    wtDraw();$('#wtAdd').onclick=()=>{WTE.push({k:'',name:'',ck:'',udin:false,arn:false,grid:false});wtDraw();const l=$$('#wtB [data-wn]');l[l.length-1].focus()};
     {const gs=$('#gstRegSel'),gt=()=>$$('.gstR').forEach(x=>x.style.display=gs.value==='Yes'?'':'none');gs.onchange=gt;gt()}
-    $('#sSave').onclick=async()=>{const o=formData($('#sf'));o.autoCodes=JSON.stringify($$('#acCodes .chip.on').map(c=>c.dataset.ac));const sf={};$$('[data-sf]').forEach(i=>{if(Number(i.value)>0)sf[i.dataset.sf]=Number(i.value)});o.stdFees=JSON.stringify(sf);await run('saveSettings',{settings:o},'Settings saved')};
+    $('#sSave').onclick=async()=>{const o=formData($('#sf'));o.autoCodes=JSON.stringify($$('#acCodes .chip.on').map(c=>c.dataset.ac));const sf={};$$('[data-sf]').forEach(i=>{if(Number(i.value)>0)sf[i.dataset.sf]=Number(i.value)});o.stdFees=JSON.stringify(sf);
+      if(WTE.some(w=>String(w.name).trim().length<2)){toast('Give each type of work a name (or remove the empty row)',true);return}
+      o.workTypes=JSON.stringify(WTE.map(w=>({k:w.k,name:String(w.name).trim(),ck:String(w.ck||'').split('\n').map(x=>x.trim()).filter(Boolean),udin:w.udin,arn:w.arn,grid:w.grid})));await run('saveSettings',{settings:o},'Settings saved')};
     $('#sDig').onclick=async()=>{const d=await run('sendDigestNow',{});if(d&&d.info)toast('Email summary sent to '+d.info.sent+' user(s)')};
     $('#sBak').onclick=async()=>{const d=await run('backupNow',{});if(d&&d.info)toast('Backup created: '+d.info.name)};
   },
@@ -1527,7 +1557,7 @@ VIEWS.settings={
 /* ======================= AUDIT ======================= */
 let AQ='';
 VIEWS.audit={
-  mount(el){el.innerHTML=`<div class="bar"><input type="search" id="aq" placeholder="Search user, action, reference…" value="${esc(AQ)}"><span class="grow"></span><span class="sm mut">Latest 400 entries · full log in the AuditLog sheet</span><button class="btn" id="acopy">Copy for Excel</button></div><div class="tw"><table class="t"><thead><tr><th>When</th><th>User</th><th>Action</th><th>Reference</th><th>Detail</th></tr></thead><tbody id="ab"></tbody></table></div>`;
+  mount(el){if(!this._f){this._f=1;call('getAudit').then(r=>{this._f=0;if(r&&r.audit){D.audit=r.audit;if(CUR===this)this.update()}}).catch(()=>{this._f=0})}el.innerHTML=`<div class="bar"><input type="search" id="aq" placeholder="Search user, action, reference…" value="${esc(AQ)}"><span class="grow"></span><span class="sm mut">Latest 400 entries · full log in the AuditLog sheet</span><button class="btn" id="acopy">Copy for Excel</button></div><div class="tw"><table class="t"><thead><tr><th>When</th><th>User</th><th>Action</th><th>Reference</th><th>Detail</th></tr></thead><tbody id="ab"></tbody></table></div>`;
     $('#aq').oninput=e=>{AQ=e.target.value;this.update()};$('#acopy').onclick=()=>copyRows([['When','User','Action','Reference','Detail'],...this.rows().map(a=>[a.at,a.userName,a.action,a.ref,a.detail])],'entries')},
   rows(){const q=AQ.toLowerCase();return D.audit.filter(a=>!q||[a.userName,a.action,a.ref,a.detail].join(' ').toLowerCase().includes(q))},
   update(){$('#ab').innerHTML=this.rows().map(a=>`<tr><td class="sm" style="white-space:nowrap">${fDT(a.at)}</td><td>${esc(a.userName)}</td><td>${esc(a.action)}</td><td>${esc(a.ref)}</td><td class="sm mut">${esc(a.detail)}</td></tr>`).join('')||'<tr><td colspan="5" class="empty">No entries</td></tr>'}
@@ -1558,9 +1588,15 @@ const DOC_TPL={'GST':['Sales register / sales invoices','Purchase register / pur
  'Accounting':['Bank statements','Sales & purchase bills','Expense vouchers','Cash book']};
 const UDIN_CATS=['Statutory Audit','Tax Audit','Certification','Transfer Pricing'];
 const PN_BUNDLES=[['ITR + Tax audit',['TAR','ITRA']],['GSTR-1 + GSTR-3B',['GSTR1','GSTR3B']],['Tax audit + ITR + GSTR-9',['TAR','ITRA','GSTR9']]];
-const SCOPES=[['','Full work (prepare & file)'],['SIGN','Sign only'],['SIGNUDIN','Sign + UDIN']];
-const scopeLbl=s=>s==='SIGN'?'Sign only':s==='SIGNUDIN'?'Sign + UDIN':'';
-const scopePill=t=>t&&t.scope?' '+pill(scopeLbl(t.scope),t.scope==='SIGNUDIN'?'p-amber':'p-purple'):'';
+let WT_C=[];
+const WT_BUILT=[{k:'',name:'Full work (prepare & file)',grid:1,arn:1,inv:''},{k:'SIGN',name:'Sign only',grid:1,arn:1,inv:'review & signing'},{k:'SIGNUDIN',name:'Sign + UDIN',udin:1,grid:1,arn:1,inv:'review & signing with UDIN'},{k:'VERIFY',name:'Verify only (review – no filing)',grid:0,arn:0,inv:'review / verification'}];
+const wtList=()=>WT_BUILT.concat((WT_C||[]).map(w=>Object.assign({inv:w.name},w)));
+const wtDef=k=>wtList().find(w=>w.k===(k||''))||{k,name:'Custom work',grid:1,arn:1,inv:''};
+const scopeOpts=()=>wtList().map(w=>[w.k,w.name]);
+const scopeLbl=s=>s?wtDef(s).name.replace(' (review – no filing)',''):'';
+const scopePill=t=>t&&t.scope?' '+pill(scopeLbl(t.scope),wtDef(t.scope).udin?'p-amber':t.scope==='VERIFY'?'p-blue':'p-purple'):'';
+const feeScopes=()=>wtList().filter(w=>w.k).map(w=>['#'+w.k,w.name.replace(' (review – no filing)','')+' (any work)']);
+const inGrid=t=>{const g=String(t.genKey||'');if(!g.includes('|')||t.grid==='N')return false;return wtDef(t.scope).grid!==0&&wtDef(t.scope).grid!==false};
 const UDIN_DOCS=['Statutory audit report','Tax audit report (Form 3CA/3CB-3CD)','Transfer pricing report','GST audit / reconciliation certificate','Certificate – net worth','Certificate – turnover','Certificate – Form 15CB','Certificate – other','Bank / stock audit report','Other attest function'];
 const LAWS=['Income-tax','GST','TDS / TCS','Companies Act / MCA','FEMA / RBI','Customs','Professional tax','Other'];
 const STAGES=['Notice received','Documents being collected','Reply filed','Hearing scheduled','Order passed','Rectification filed','Appeal – first appellate authority','Appeal – Tribunal','Appeal – High Court','Closed'];
@@ -1655,7 +1691,7 @@ function creditNoteModal(inv){
 function creditNoteDoc(cn){
   const inv=IV[cn.invoiceId]||{},c=C[cn.clientId]||{},rate=Number(D.settings.gstRate||18);
   return `<div class="doc"><div class="dh">${firmBlock()}<div class="dt"><div class="ttl">CREDIT NOTE</div><div class="small">Section 34, CGST Act, 2017</div></div></div>
-   <div class="two"><div class="box"><div class="small">Issued to</div><b>${esc(c.name||inv.clientName||'')}</b><div>${esc(inv.clientAddress||'')}</div>${inv.clientGstin?`<div>GSTIN: <b>${esc(inv.clientGstin)}</b></div>`:''}<div>State: ${esc(STATES[inv.placeOfSupply]||'')} (${esc(inv.placeOfSupply||'')})</div></div>
+   <div class="two"><div class="box"><div class="small">Issued to</div><b>${esc(c.name||inv.clientName||'')}</b>${(c.tradeName||inv.clientTradeName)?`<div>Trade name: ${esc(c.tradeName||inv.clientTradeName)}</div>`:''}<div>${esc(inv.clientAddress||'')}</div>${inv.clientGstin?`<div>GSTIN: <b>${esc(inv.clientGstin)}</b></div>`:''}<div>State: ${esc(STATES[inv.placeOfSupply]||'')} (${esc(inv.placeOfSupply||'')})</div></div>
    <div class="box"><table class="meta"><tr><td>Credit note no.</td><td><b>${esc(cn.number)}</b></td></tr><tr><td>Date</td><td>${fD(cn.date)}</td></tr><tr><td>Against invoice</td><td>${esc(cn.invoiceNo)} dated ${fD(inv.date)}</td></tr></table></div></div>
    <table><thead><tr><th>Particulars</th><th style="width:140px;text-align:right">Amount (₹)</th></tr></thead><tbody>
    <tr><td>Reduction in value of professional services — ${esc(cn.reason)}</td><td style="text-align:right">${amt(cn.taxable)}</td></tr>
@@ -2350,7 +2386,7 @@ function uploadLinkModal(cid){
 /* ---- client upload page (public, token link) ---- */
 const UPTOKEN=new URLSearchParams(location.search).get('upload');
 const isCons=()=>!UPTOKEN&&!!(D&&D.me&&D.me.role==='consultant');
-function applyCons(d){D=d;U={};C={};IV={};(D.clients||[]).forEach(x=>C[x.id]=x);(D.invoices||[]).forEach(x=>IV[x.id]=x);lastSync=new Date();lsSet('pm_firm',D.settings.firmName||'')}
+function applyCons(d){D=d;WT_C=(d.portal&&d.portal.workTypes)||[];U={};C={};IV={};(D.clients||[]).forEach(x=>C[x.id]=x);(D.invoices||[]).forEach(x=>IV[x.id]=x);lastSync=new Date();lsSet('pm_firm',D.settings.firmName||'')}
 async function pcall(kind,payload){
   if(UPTOKEN)return call('portal'+kind,Object.assign({token:UPTOKEN},payload||{}));
   const d=await call('c'+kind,payload||{});
@@ -2394,7 +2430,7 @@ async function renderPortal(){
   if(!el.innerHTML)el.innerHTML='<div class="pwrap"><div class="pcard"><div class="empty">Loading…</div></div></div>';
   let info;
   if(sess)info=D.portal;
-  else{try{info=await call('portalInfo',{token:UPTOKEN})}catch(e){el.innerHTML=`<div class="pwrap"><div class="pcard"><img class="lmini" src="${logo}"><h2>Secure link</h2><p class="over">${esc(errMsg(e))}</p></div></div>`;return}}
+  else{try{info=await call('portalInfo',{token:UPTOKEN});WT_C=info.workTypes||[]}catch(e){el.innerHTML=`<div class="pwrap"><div class="pcard"><img class="lmini" src="${logo}"><h2>Secure link</h2><p class="over">${esc(errMsg(e))}</p></div></div>`;return}}
   const cons=info.mode==='consultant',firm=info.firm||DEFAULT_FIRM;document.title=cons?'Consultant workspace – '+info.client:'Upload documents';
   const row=(label,sub,attrs)=>`<div class="prow"><div style="flex:1"><b>${esc(label)}</b>${sub?`<div class="sm mut">${esc(sub)}</div>`:''}</div><label class="btn sm pri" style="cursor:pointer">Upload<input type="file" ${attrs} style="display:none"></label></div>`;
   const stc=s=>({'Not Started':'p-gray','In Progress':'p-blue','Pending from Client':'p-amber','Under Review':'p-purple','Completed':'p-green'}[s]||'p-gray');
@@ -2486,8 +2522,8 @@ async function renderPortal(){
       else if(t.freq==='M')k.innerHTML=`<input type="month" value="${esc(pre&&/^\d{4}-\d{2}$/.test(pre)?pre:lm)}">`;
       else if(t.freq==='Q')k.innerHTML=`<select>${opts([fy,fy-1].flatMap(y=>[4,3,2,1].map(q=>[fyLong(y)+'-Q'+q,'Q'+q+' FY '+fyLong(y)])),pre||'')}</select>`;
       else k.innerHTML=`<select>${opts([fy-1,fy,fy-2].map(y=>[fyLong(y),'FY '+fyLong(y)+' (AY '+fyLong(y+1)+')']),pre||fyLong(fy-1))}</select>`};
-    const note=()=>{const v=$$('#pnLines .plS').map(x=>x.value);$('#pnSN').innerHTML=(v.includes('SIGN')?'<div>• <b>Sign only</b>: you prepare the working / return; we review and sign. Upload the draft computation, 26AS/AIS and documents to be signed.</div>':'')+(v.includes('SIGNUDIN')?'<div>• <b>Sign + UDIN</b>: we review, sign and generate UDIN. Upload the financial statements / document to be signed and the management representation letter.</div>':'')};
-    const add=ln=>{const r=document.createElement('div');r.className='pnl';r.innerHTML=`<select class="plR">${opts([['','Other work (describe)'],...TPL.map(t=>[t.code,t.name])],ln.code||'')}</select><span class="plK"></span><select class="plS">${opts(SCOPES,ln.scope||'')}</select><button type="button" class="btn sm plX" title="Remove this line">✕</button>`;
+    const note=()=>{const v=$$('#pnLines .plS').map(x=>x.value);$('#pnSN').innerHTML=(v.includes('SIGN')?'<div>• <b>Sign only</b>: you prepare the working / return; we review and sign. Upload the draft computation, 26AS/AIS and documents to be signed.</div>':'')+(v.includes('VERIFY')?'<div>• <b>Verify only</b>: you file the return; we review it and share our observations. Upload the draft return / computation and 26AS / AIS.</div>':'')+(v.includes('SIGNUDIN')?'<div>• <b>Sign + UDIN</b>: we review, sign and generate UDIN. Upload the financial statements / document to be signed and the management representation letter.</div>':'')};
+    const add=ln=>{const r=document.createElement('div');r.className='pnl';r.innerHTML=`<select class="plR">${opts([['','Other work (describe)'],...TPL.map(t=>[t.code,t.name])],ln.code||'')}</select><span class="plK"></span><select class="plS">${opts(scopeOpts(),ln.scope||'')}</select><button type="button" class="btn sm plX" title="Remove this line">✕</button>`;
       pl.appendChild(r);per(r,ln.key);r.querySelector('.plR').onchange=()=>per(r,'');r.querySelector('.plS').onchange=note;
       r.querySelector('.plX').onclick=()=>{if($$('#pnLines .pnl').length>1){r.remove();note()}else toast('At least one line is needed',true)};note()};
     (el._pnInit||[{}]).forEach(add);el._pnInit=null;
@@ -2542,7 +2578,7 @@ const GRID_ANNUAL=[['ITR',['ITR12','ITRNA','ITRA','ITRTP']],['Tax audit',['TAR']
 const GRID_OPTIONAL={IFF:1,PMT06:1};
 const GF={t:'GSTR3B',fy:null,fyA:null,who:'',src:'',only:'',q:''};
 const tplOf=code=>TPL.find(t=>t.code===code);
-const gridApplies=(c,code)=>{const t=tplOf(code);return !!t&&(c.services||[]).some(s=>t.svc.includes(s))};
+const gridApplies=(c,code)=>{const t=tplOf(code);return !!t&&(c.services||[]).some(s=>t.svc.includes(s))&&!(c.skipCodes||[]).includes(code)};
 function gridDue(t,per){
   const ymd=(y,m,d)=>{const last=new Date(y,m,0).getDate();return `${y}-${pad(m)}-${pad(Math.min(d,last))}`};
   if(t.freq==='M'){const [y,m]=per.key.split('-').map(Number);if(t.march&&m===3)return ymd(y,t.march[0],t.march[1]);const ny=m===12?y+1:y,nm=m===12?1:m+1;return ymd(ny,nm,t.day)}
@@ -2579,8 +2615,24 @@ function gridResolve(type,c,p,TI){
 const G_CLK='<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';
 const G_ICON={ok:'✓',ip:G_CLK,od:'✗',mi:'✗',nd:'○'};
 const G_TIP={ok:'Filed',ip:'In progress',od:'Overdue',mi:'Overdue – no task recorded',nd:'Not yet due'};
+function gridCodeLbl(t){const [code,key]=String(t.genKey||'').split('|');const x=(typeof TPL!=='undefined'?TPL:[]).find(y=>y.code===code);return (x?x.name:code)+' · '+key}
+function gridPick(done){
+  const list=D.tasks.filter(t=>String(t.genKey||'').includes('|')&&String(t.id).indexOf('__')<0&&wtDef(t.scope).grid).sort((a,b)=>cName(a.clientId).localeCompare(cName(b.clientId))||String(a.genKey).localeCompare(String(b.genKey)));
+  const m=modal('Choose what shows in the compliance grid',`<p style="margin-top:0" class="sm">Tasks created from the grid / monthly generator always show. Below are the returns that came from <b>consultant requests</b> or were added by hand – tick only those your firm is responsible for. Nothing is deleted; unticked tasks stay in Tasks and billing.</p>
+   <div class="bar"><input type="search" id="gpQ" placeholder="Search client or return…" style="flex:1"><button class="btn sm" id="gpAll">Tick all</button><button class="btn sm" id="gpNone">Untick all</button></div>
+   <div id="gpL" style="max-height:52vh;overflow:auto"></div>`,`<span class="sm mut" id="gpN"></span><span class="grow"></span><button class="btn" data-x>Cancel</button><button class="btn pri" id="gpSave">Save</button>`,'wide');
+  const st={};list.forEach(t=>st[t.id]=inGrid(t));
+  const draw=()=>{const q=$('#gpQ').value.toLowerCase();const L=list.filter(t=>!q||(cName(t.clientId)+' '+t.title+' '+gridCodeLbl(t)).toLowerCase().includes(q));
+    $('#gpL').innerHTML=L.length?`<table class="t"><thead><tr><th style="width:30px"></th><th>Client</th><th>Return · period</th><th>Task</th><th>From</th><th>Status</th></tr></thead><tbody>${L.map(t=>`<tr><td><input type="checkbox" data-g="${esc(t.id)}" ${st[t.id]?'checked':''}></td><td>${esc(cName(t.clientId))}</td><td class="sm">${esc(gridCodeLbl(t))}</td><td>${esc(t.title)}${scopePill(t)}</td><td class="sm">${t.consultantId?esc(cName(t.consultantId)):'Added by hand'}</td><td>${stPill(t.status)}</td></tr>`).join('')}</tbody></table>`:'<div class="note">Nothing to choose – all grid entries come from the grid / generator.</div>';
+    $$('#gpL [data-g]').forEach(c=>c.onchange=()=>{st[c.dataset.g]=c.checked;cnt()});cnt()};
+  const cnt=()=>{$('#gpN').textContent=list.filter(t=>st[t.id]).length+' of '+list.length+' shown in grid'};
+  $('#gpQ').oninput=draw;$('#gpAll').onclick=()=>{$$('#gpL [data-g]').forEach(c=>{c.checked=true;st[c.dataset.g]=true});cnt()};$('#gpNone').onclick=()=>{$$('#gpL [data-g]').forEach(c=>{c.checked=false;st[c.dataset.g]=false});cnt()};
+  $('#gpSave').onclick=async()=>{const items=list.filter(t=>st[t.id]!==inGrid(t)).map(t=>({id:t.id,patch:{grid:st[t.id]?'Y':'N'}}));if(!items.length){closeModal();return}
+    const r=await run('patchTasks',{items},items.length+' task(s) updated');if(r){closeModal();if(done)done()}};
+  draw();
+}
 function gridBuild(type,fy,cls,tasks){
-  const TI={};(tasks||[]).forEach(t=>{const g=String(t.genKey||'');if(g.includes('|')){const [code,key]=g.split('|');TI[t.clientId+'|'+code+'|'+key]=t}});
+  const TI={};(tasks||[]).forEach(t=>{const g=String(t.genKey||'');if(inGrid(t)){const [code,key]=g.split('|');TI[t.clientId+'|'+code+'|'+key]=t}});
   let cols,rows;
   if(type.f==='A'){
     const per={key:fyLong(fy),label:'FY '+fyLong(fy),fy};
@@ -2616,13 +2668,13 @@ VIEWS.grid={
       <select id="gSrc">${opts([['','Direct + consultant clients'],['direct','Direct clients only'],['cons','All consultant work'],...cons.map(c=>[c.id,'Via '+c.name])],GF.src||'')}</select>
       <select id="gOnly">${opts([['','All'],['pending','Only with ✗ overdue']],GF.only)}</select>
       <input type="search" id="gQ" placeholder="Search client…" value="${esc(GF.q)}" style="max-width:200px">
-      <span class="grow"></span>${can('generator')?'<button class="btn" id="gMark">Mark earlier periods filed</button>':''}<button class="btn" id="gX">Export to Excel</button></div>
+      <span class="grow"></span>${can('tasksEdit')?'<button class="btn" id="gPick">Choose what shows</button>':''}${can('generator')?'<button class="btn" id="gMark">Mark earlier periods filed</button>':''}<button class="btn" id="gX">Export to Excel</button></div>
      <div class="card" style="padding:0"><div id="gWrap" style="overflow:auto"></div></div>
      <div class="sm mut" style="margin-top:10px;display:flex;gap:16px;flex-wrap:wrap">${GRID_LEGEND()}<span><span class="cvia">via</span> Work received through a consultant</span><span>Click a box to open the task${can('generator')?' or mark it filed':''}. Tick the services in each client’s record to decide which returns apply.</span></div>`;
     $$('#gT [data-gt]').forEach(b=>b.onclick=()=>{GF.t=b.dataset.gt;this.mount(el)});
     $('#gFy').onchange=e=>{if(ann)GF.fyA=+e.target.value;else GF.fy=+e.target.value;this.draw()};
     const w=$('#gWho');if(w)w.onchange=e=>{GF.who=e.target.value;this.draw()};
-    $('#gSrc').onchange=e=>{GF.src=e.target.value;this.draw()};
+    $('#gSrc').onchange=e=>{GF.src=e.target.value;this.draw()};const gp=$('#gPick');if(gp)gp.onclick=()=>gridPick(()=>this.draw());
     $('#gOnly').onchange=e=>{GF.only=e.target.value;this.draw()};
     $('#gQ').oninput=e=>{GF.q=e.target.value;this.draw()};
     $('#gX').onclick=()=>this.excel();
@@ -2774,7 +2826,9 @@ async function autoCalPreview(){
 }
 
 /* ======================= boot ======================= */
-setInterval(()=>{if(D&&TOKEN&&D.me.role!=='consultant'&&document.visibilityState==='visible'&&!$('.mb')&&!BUSY&&!document.activeElement.matches('input,textarea,select'))refresh(true)},60000);
+setInterval(async()=>{if(!(D&&TOKEN&&D.me.role!=='consultant'&&document.visibilityState==='visible'&&!$('.mb')&&!BUSY&&!document.activeElement.matches('input,textarea,select')))return;
+  try{const p=await call('ping');if(p&&p.stamp&&D.stamp&&p.stamp===D.stamp){lastSync=new Date();const sy=$('#sync');if(sy)sy.textContent='Synced '+lastSync.toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'});return}}catch(e){if(errMsg(e)==='AUTH_REQUIRED'){handleErr(e);return}}
+  if(!BUSY&&!$('.mb'))refresh(true)},60000);
 document.addEventListener('visibilitychange',()=>{if(D&&TOKEN&&D.me.role!=='consultant'&&document.visibilityState==='visible'&&!$('.mb'))refresh(true)});
 window.addEventListener('afterprint',()=>{$('#printArea').innerHTML=''});
 showInstall();netBar();
