@@ -3167,6 +3167,9 @@ else if(TOKEN){showLogin('');$('#lerr').textContent='Restoring your session…';
   .stamp{position:absolute;cursor:grab;touch-action:none;outline:1.5px dashed rgba(31,138,130,.75);outline-offset:1px;line-height:1.2}
   .stamp:active{cursor:grabbing}
   .stamp:focus-visible{outline:2.5px solid #2563eb}
+  .stamp.custom{outline:2px solid #b45309}
+  .ovrbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:6px 14px;font-size:12.5px;border-bottom:1px solid var(--line)}
+  .ovrbar label{display:flex;gap:5px;align-items:center}
   .stamp img{display:block;width:100%;height:100%;pointer-events:none;user-select:none}
   .stamp.txt{white-space:pre;color:#000;font-family:var(--stampfont,Helvetica,Arial,sans-serif)}
   .stamp .rz{position:absolute;right:-7px;bottom:-7px;width:12px;height:12px;background:var(--accent);border:2px solid #fff;border-radius:3px;cursor:nwse-resize;touch-action:none;opacity:0}
@@ -3359,6 +3362,13 @@ else if(TOKEN){showLogin('');$('#lerr').textContent='Restoring your session…';
         <span class="grow"></span>
         <label for="zoom">Zoom</label>
         <input type="range" id="zoom" min="40" max="140" value="80" style="width:140px">
+      </div>
+      <div class="ovrbar" id="ovrBar" hidden>
+        <label><input type="checkbox" id="pageOnly"> Move on this page only</label>
+        <button type="button" class="mini" id="ovrReset" title="Put this page's seal/signature/text back on the common position">Reset this page</button>
+        <button type="button" class="mini" id="ovrAll" title="Make this page's position the common position for all pages">Apply to all pages</button>
+        <button type="button" class="mini" id="ovrNext" title="Use this page's position on this page and every page after it">This &amp; following pages</button>
+        <span class="small" id="ovrList"></span>
       </div>
       <div id="pageNote" aria-live="polite"></div>
       <div id="stageScroll">
@@ -3666,7 +3676,7 @@ const app = {
 const RT = {};                                      // RT[profile][key] → runtime image / font data
 const V = {};                                       // V[key] → {root, el}
 const S = { files: [], cur: -1, nid: 0, doc: null, page: 1, pages: 0, W: 0, H: 0, base: 0, zoom: 80, busy: false,
-            renderSeq: 0, renderTask: null, openSeq: 0, tgtSeq: 0, targets: null };
+            renderSeq: 0, renderTask: null, openSeq: 0, tgtSeq: 0, targets: null, pageOnly: false };
 
 function rt(key) {
   const p = RT[app.active] || (RT[app.active] = {});
@@ -3931,7 +3941,8 @@ function bindItem(key) {
 }
 function setRaw(it, axis, valueStr) {   // typed number → model (offset fields when anchored)
   const v = parseFloat(valueStr) / 100; if (!Number.isFinite(v)) return;
-  if (useAnchor(it)) it[axis === 'x' ? 'ax' : 'ay'] = clamp(v, -1, 1); else it[axis] = clamp(v, 0, 1);
+  const key = keyOf(it), t = (S.pageOnly || ovrGet(key, S.page)) ? ovrMake(key, S.page) : it;
+  if (useAnchor(it)) t[axis === 'x' ? 'ax' : 'ay'] = clamp(v, -1, 1); else t[axis] = clamp(v, 0, 1);
   layout(); scheduleSave();
 }
 function syncInputs() {
@@ -3939,7 +3950,7 @@ function syncInputs() {
     const it = items[key], root = V[key].root, q = s => $(s, root), anch = useAnchor(it);
     q('.on').checked = it.on;
     q('.pg').value = it.pg; q('.pgcw').hidden = it.pg !== 'custom'; if (q('.pgc') !== document.activeElement) q('.pgc').value = it.pgc;
-    const x = anch ? it.ax : it.x, y = anch ? it.ay : it.y;
+    const sr = srcFor(it), x = anch ? sr.ax : sr.x, y = anch ? sr.ay : sr.y;
     q('.px').value = (x * 100).toFixed(1); q('.py').value = (y * 100).toFixed(1);
     q('.px').min = q('.py').min = anch ? -100 : 0; q('.px').max = q('.py').max = 100;
     q('.xl').textContent = anch ? 'X offset %' : 'X %'; q('.yl').textContent = anch ? 'Y offset %' : 'Y %';
@@ -3959,13 +3970,25 @@ function syncInputs() {
    ========================================================================================== */
 const useAnchor = it => anchorOn() && it.pg === 'rule';       // anchoring only applies to elements that follow the section-3 rule
 const curAnchor = () => (anchorOn() && S.targets && S.targets.anchors[S.page]) || null;
+/* Per-page positions: the shared (common) position lives on the item; a page can carry its own override, kept per file in f.ovr[key][page]. */
+const keyOf = it => Object.keys(items).find(k => items[k] === it);
+const curFile = () => S.files[S.cur] || null;
+function ovrGet(key, page) { const f = curFile(); return (f && f.ovr && f.ovr[key] && f.ovr[key][page]) || null; }
+function ovrMake(key, page) {
+  const f = curFile(), it = items[key]; f.ovr = f.ovr || {}; const m = f.ovr[key] = f.ovr[key] || {};
+  return m[page] || (m[page] = { x: it.x, y: it.y, ax: it.ax, ay: it.ay });
+}
+function ovrClear(key, page) { const f = curFile(); if (f && f.ovr && f.ovr[key]) { delete f.ovr[key][page]; if (!Object.keys(f.ovr[key]).length) delete f.ovr[key]; } }
+const srcFor = it => ovrGet(keyOf(it), S.page) || it;
 function absPos(it) {
-  if (!useAnchor(it)) return { x: it.x, y: it.y };
-  const a = curAnchor(); return a ? { x: a.x + it.ax, y: a.y + it.ay } : null;
+  const s = srcFor(it);
+  if (!useAnchor(it)) return { x: s.x, y: s.y };
+  const a = curAnchor(); return a ? { x: a.x + s.ax, y: a.y + s.ay } : null;
 }
 function storePos(it, x, y) {
-  if (useAnchor(it)) { const a = curAnchor(); if (!a) return; it.ax = clamp(x - a.x, -1, 1); it.ay = clamp(y - a.y, -1, 1); }
-  else { it.x = clamp(x, 0, 1); it.y = clamp(y, 0, 1); }
+  const key = keyOf(it), t = (S.pageOnly || ovrGet(key, S.page)) ? ovrMake(key, S.page) : it;
+  if (useAnchor(it)) { const a = curAnchor(); if (!a) return; t.ax = clamp(x - a.x, -1, 1); t.ay = clamp(y - a.y, -1, 1); }
+  else { t.x = clamp(x, 0, 1); t.y = clamp(y, 0, 1); }
 }
 function ensureOverlay(key) {
   const v = V[key]; if (v.el) return v.el;
@@ -4014,7 +4037,7 @@ function layout(sync) {
     let show = it.on && (it.kind === 'txt' || !!r.url);
     const pos = show ? absPos(it) : null; if (!pos) show = false;
     el.style.display = show ? '' : 'none'; if (!show) continue;
-    el.style.opacity = onTargetFor(it) ? '1' : '.3';
+    el.style.opacity = onTargetFor(it) ? '1' : '.3'; el.classList.toggle('custom', !!ovrGet(key, S.page));
     if (it.kind === 'img') {
       el.style.width = (it.w * base) + 'px'; el.style.height = (it.w * base * r.ratio) + 'px';
       const im = $('img', el); if (im.getAttribute('src') !== r.url) im.src = r.url;
@@ -4043,6 +4066,33 @@ function updateNote() {
     else { t = 'Nothing will be stamped on this page (stamps shown faded).' + (usesRule && S.targets ? ' Section 3 selects: ' + summarisePages(S.targets.pages) : ''); off = true; }
   }
   n.textContent = t; n.className = off ? 'off' : '';
+  updateOvrBar();
+}
+const KEYNAME = { seal: 'Seal', sign: 'Signature', text: 'Text block' };
+function updateOvrBar() {
+  const bar = $('#ovrBar'), f = curFile(); if (!bar) return;
+  bar.hidden = !(f && S.doc);
+  if (bar.hidden) return;
+  $('#pageOnly').checked = S.pageOnly;
+  if (S._syncKey !== S.cur + ':' + S.page) { S._syncKey = S.cur + ':' + S.page; syncInputs(); }   // page changed: show that page's own position in the X/Y boxes
+  const here = Object.keys(items).filter(k => ovrGet(k, S.page));
+  $('#ovrReset').disabled = !here.length; $('#ovrAll').disabled = !here.length; $('#ovrNext').disabled = !here.length;
+  const pages = new Set(); for (const k in (f.ovr || {})) for (const p in f.ovr[k]) pages.add(+p);
+  $('#ovrList').textContent = pages.size ? 'Pages with their own position: ' + summarisePages([...pages].sort((a, b) => a - b)) + (here.length ? ' · this page: ' + here.map(k => KEYNAME[k]).join(', ') : '') : 'All pages use the common position.';
+}
+function wireOvr() {
+  $('#pageOnly').onchange = e => { S.pageOnly = e.target.checked; updateOvrBar(); };
+  $('#ovrReset').onclick = () => { for (const k of Object.keys(items)) ovrClear(k, S.page); layout(true); };
+  $('#ovrAll').onclick = () => {
+    for (const k of Object.keys(items)) { const o = ovrGet(k, S.page); if (!o) continue; Object.assign(items[k], { x: o.x, y: o.y, ax: o.ax, ay: o.ay });
+      const f = curFile(); if (f.ovr && f.ovr[k]) delete f.ovr[k]; }
+    layout(true); scheduleSave();
+  };
+  $('#ovrNext').onclick = () => {
+    for (const k of Object.keys(items)) { const o = ovrGet(k, S.page); if (!o) continue;
+      for (let p = S.page + 1; p <= S.pages; p++) Object.assign(ovrMake(k, p), { x: o.x, y: o.y, ax: o.ax, ay: o.ay }); }
+    layout(true);
+  };
 }
 const summarisePages = a => a.length > 12 ? a.slice(0, 12).join(', ') + ' … (' + a.length + ' pages)' : a.join(', ');
 
@@ -4255,11 +4305,11 @@ async function stampFile(f) {
     const base = Math.min(g.Wd, g.Hd), rotate = degrees(g.rot);
     const anchor = anchorOn() ? plan.anchors[p] : null;
     if (anchorOn() && !anchor && active.some(k => items[k].pg === 'rule' && pagesOf[k].has(p))) { warnings.add('page ' + p + ': matched text position not found, used absolute position'); }
-    const place = it => (useAnchor(it) && anchor) ? { x: anchor.x + it.ax, y: anchor.y + it.ay } : { x: it.x, y: it.y };
+    const place = (it, k) => { const s = (f.ovr && f.ovr[k] && f.ovr[k][p]) || it; return (useAnchor(it) && anchor) ? { x: anchor.x + s.ax, y: anchor.y + s.ay } : { x: s.x, y: s.y }; };
 
     for (const k of IMG_KEYS) {
       if (!emb[k] || !pagesOf[k].has(p)) continue;
-      const it = items[k], w = it.w * base, h = w * rt(k).ratio, pos = place(it);
+      const it = items[k], w = it.w * base, h = w * rt(k).ratio, pos = place(it, k);
       const dx = clamp(pos.x * g.Wd, 0, Math.max(0, g.Wd - w)), dy = clamp(pos.y * g.Hd, 0, Math.max(0, g.Hd - h));
       const u = Core.displayToUser(g, dx, dy + h);                       // bottom-left corner of the picture, as displayed
       page.drawImage(emb[k], { x: u.x, y: u.y, width: w, height: h, rotate });
@@ -4274,7 +4324,7 @@ async function stampFile(f) {
         for (const s of segs) { s.pf = await fontFor(s.font); const w = s.pf.widthOfTextAtSize(s.text, size); widths.push(w); wsum += w; }
         lines.push({ segs, widths }); maxW = Math.max(maxW, wsum);
       }
-      const pos = place(t), blockH = lines.length * size * 1.2;
+      const pos = place(t, 'text'), blockH = lines.length * size * 1.2;
       const tx = clamp(pos.x * g.Wd, 0, Math.max(0, g.Wd - maxW)), ty = clamp(pos.y * g.Hd, 0, Math.max(0, g.Hd - blockH));
       lines.forEach((ln, i) => {
         let px = tx; const py = ty + size * 1.0 + i * size * 1.2;       // baseline, display space (y down)
@@ -4332,6 +4382,7 @@ async function switchProfile(name, save = true) {
   if (save) saveNow();
   if (!app.profiles[name]) return;
   app.active = name;
+  S.files.forEach(f => { f.ovr = null; });
   const d = defaultItems(); for (const k in d) Object.assign(items[k], d[k]);   // reset IN PLACE: the panels hold references to these objects
   applyItems(app.profiles[name].items);
   $('#membership').value = app.profiles[name].membership || '';
@@ -4718,7 +4769,7 @@ window.__runSelfTests = runSelfTests;
    ========================================================================================== */
 function init() {
   const first = loadSettings();
-  buildItems();
+  buildItems(); wireOvr();
   // job settings → controls
   const j = app.job;
   $('#pagesMode').value = j.pagesMode; $('#pagesCustom').value = j.pagesCustom; $('#pagesText').value = j.pagesText; $('#anchor').checked = j.anchor;
@@ -4755,7 +4806,7 @@ function init() {
   $('#pagesCustom').oninput = e => { j.pagesCustom = e.target.value; scheduleSave(); retarget(true); };
   $('#pagesText').oninput = e => { j.pagesText = e.target.value; scheduleSave(); retarget(true); };
   $('#anchor').onchange = e => {
-    j.anchor = e.target.checked;
+    j.anchor = e.target.checked; S.files.forEach(f => { f.ovr = null; });
     if (j.anchor && curAnchor()) {   // keep stamps where they are on screen when switching to offsets
       const a = curAnchor(); for (const k in items) { items[k].ax = clamp(items[k].x - a.x, -1, 1); items[k].ay = clamp(items[k].y - a.y, -1, 1); }
     }
