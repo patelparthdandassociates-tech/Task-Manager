@@ -1513,6 +1513,7 @@ VIEWS.settings={
      <div class="card"><div class="hd"><h3>Bank & signatory</h3></div><div class="bd"><div class="f">
       ${inp('bankAccountName','Account name')}${inp('bankName','Bank name')}${inp('bankAccount','Account number')}${inp('bankIfsc','IFSC','','style="text-transform:uppercase"')}${inp('bankBranch','Branch')}${inp('upiId','UPI ID')}<label>CA India logo on invoices, receipts & statements<select name="invoiceLogo">${opts([['Yes','Show'],['No','Do not show']],S.invoiceLogo||'Yes')}</select></label>${inp('gpayNo','G-Pay / PhonePe mobile no.','98XXXXXXXX','inputmode="numeric" maxlength="10"')}
       ${inp('signatoryName','Signatory name','CA …')}${inp('signatoryDesignation','Designation','Partner / Proprietor')}${inp('signatoryMembership','ICAI membership no.')}
+      <label>Letterhead on certificates<select name="certLetterhead">${opts([['preprinted','Pre-printed paper – leave header/footer blank'],['print','Print the letterhead on the certificate']],S.certLetterhead||'preprinted')}</select></label>${inp('certMarginTop','Top margin on pre-printed paper (cm)','4.5','type="number" step="0.1" min="0"')}${inp('certMarginBottom','Bottom margin on pre-printed paper (cm)','3','type="number" step="0.1" min="0"')}
       <label class="s2">Signature image <span style="font-weight:400">– a scanned/cropped signature shown above the signatory name on invoices, receipts, statements &amp; credit notes</span>
        <div class="bar" style="margin-top:4px"><input type="file" id="sigFile" accept="image/*"><button type="button" class="btn sm" id="sigClear">Remove</button></div>
        <div style="margin-top:6px" id="sigPrevW">${S.signatureImg?`<img id="sigPrev" src="${esc(S.signatureImg)}" style="height:48px;border:1px solid var(--bd);padding:4px;background:#fff;display:block">`:`<span id="sigPrev" class="sm mut">No signature image uploaded — invoice will leave blank space to sign by hand</span>`}</div>
@@ -1982,6 +1983,17 @@ function certCollectValues(form){
   return {top:o,values};
 }
 let CRF={q:'',status:'',type:''};
+function certSaveFile(f){
+  if(!f||!f.data)return;
+  const bin=atob(f.data),arr=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)arr[i]=bin.charCodeAt(i);
+  const url=URL.createObjectURL(new Blob([arr],{type:f.mime||'application/octet-stream'}));
+  const a=document.createElement('a');a.href=url;a.download=f.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),8000);
+  if(f.warn)setTimeout(()=>toast(f.warn,true),600);
+}
+async function certDl(id,kind){
+  busy(true);
+  try{const f=await call('certDownload',{id,kind});certSaveFile(f)}catch(e){handleErr(e)}finally{busy(false)}
+}
 VIEWS.certs={
   mount(el){
     el.innerHTML=`<div class="bar"><input type="search" id="cfq" placeholder="Search certificate no., client, UDIN…" value="${esc(CRF.q)}"><select id="cfs">${opts([['','All statuses'],...Object.keys(CERT_ST_CLS).map(s=>[s,s])],CRF.status)}</select><select id="cft">${opts([['','All types'],...D.certTypes.map(t=>[t.id,t.name])],CRF.type)}</select><span class="grow"></span>${can('certEdit')?'<button class="btn pri" id="cnew">+ New certificate</button>':''}</div>
@@ -2031,7 +2043,7 @@ function certNewModal(){
     const formatId=$('#cnFormat',m).value;
     if(!top.clientId||!formatId){toast('Pick a client and a template format',true);return}
     const r=await run('certCreate',{clientId:top.clientId,formatId,addressee:top.addressee,purpose:top.purpose,place:top.place,additionalPara:top.additionalPara,partnerName:top.partnerName,membershipNo:top.membershipNo,signatoryName:top.signatoryName,signatoryDesignation:top.signatoryDesignation,values},null);
-    if(r){closeModal();toast('Draft '+r.info.certNo+' created');window.open(r.info.docUrl,'_blank')}
+    if(r){closeModal();toast('Draft '+r.info.certNo+' created — downloading Word file');certSaveFile(r.info.file)}
   };
 }
 function certOpenModal(id){
@@ -2041,11 +2053,10 @@ function certOpenModal(id){
     ['Addressee',esc(r.addressee)],['Purpose',esc(r.purpose)],['Prepared by',esc(r.preparedBy)+' on '+fD(r.date)],
     ['Signing partner',esc(r.partnerName)+' (M.No. '+esc(r.membershipNo)+')'],
     ['Reviewed by',esc(r.reviewedBy||'—')+(r.reviewComment?' — '+esc(r.reviewComment):'')],
-    ['Sign date / UDIN',(r.signDate?fD(r.signDate):'—')+' / '+esc(r.udin||'—')],
-    ['Folder',esc(r.folderPath||'')]];
+    ['Sign date / UDIN',(r.signDate?fD(r.signDate):'—')+' / '+esc(r.udin||'—')]];
   const body=`<table class="t"><tbody>${rows.map(([k,v])=>`<tr><td class="mut sm" style="width:160px">${k}</td><td>${v}</td></tr>`).join('')}</tbody></table>
-   ${r.manuallyEdited?'<p class="sm over">⚠ The draft document was edited by hand after it was generated.</p>':''}
-   <div class="bar" style="margin-top:12px"><a class="btn" href="${esc(r.docUrl)}" target="_blank" rel="noopener">Open draft document ↗</a>${r.pdfUrl?`<a class="btn" href="${esc(r.pdfUrl)}" target="_blank" rel="noopener">Open signed PDF ↗</a>`:''}</div>`;
+   <p class="sm mut" style="margin:10px 0 0">The certificate is generated from the master template each time you download it — no copy is kept in Google Drive. Keep the signed PDF you download.</p>
+   <div class="bar" style="margin-top:10px"><button class="btn" id="cDlDocx">Download Word (.docx)</button><button class="btn" id="cDlPdf">Download PDF</button></div>`;
   const foot=[];
   if(r.status==='Draft'&&canAppr)foot.push('<button class="btn pri" id="cApprove">Approve</button><button class="btn dan" id="cSendBack">Send back</button>');
   if(r.status==='Approved'&&canAppr)foot.push('<button class="btn dan" id="cSendBack">Send back</button>');
@@ -2061,6 +2072,8 @@ function certOpenModal(id){
   if(b('cResubmit'))b('cResubmit').onclick=async()=>{if(await run('certAction',{id:r.id,act:'resubmit'},'Resubmitted'))closeModal()};
   if(b('cDelivered'))b('cDelivered').onclick=async()=>{if(await run('certAction',{id:r.id,act:'markDelivered'},'Marked delivered'))closeModal()};
   if(b('cCancel'))b('cCancel').onclick=async()=>{const reason=prompt('Reason for cancellation:');if(!reason)return;if(await run('certAction',{id:r.id,act:'cancel',reason},'Cancelled'))closeModal()};
+  if(b('cDlDocx'))b('cDlDocx').onclick=()=>certDl(r.id,'docx');
+  if(b('cDlPdf'))b('cDlPdf').onclick=()=>certDl(r.id,'pdf');
   if(b('cFinalise'))b('cFinalise').onclick=()=>certFinaliseModal(r);
   if(b('cAddUdin'))b('cAddUdin').onclick=()=>certUdinModal(r);
 }
@@ -2070,13 +2083,13 @@ function certFinaliseModal(r){
    <label>UDIN <span class="mut sm">(optional now — can be entered within 15 days)</span><input name="udin" maxlength="18" style="text-transform:uppercase;font-family:monospace"></label></form>`,
    '<span class="grow"></span><button class="btn" data-x>Cancel</button><button class="btn pri" id="cfSave">Finalise</button>','nar');
   $('#cfSave',m).onclick=async()=>{const o=formData(m.querySelector('#cff'));const res=await run('certFinalise',{id:r.id,signDate:o.signDate,udin:o.udin},null);
-    if(res){closeModal();toast(res.info.status==='Completed'?'Certificate finalised and PDF issued':'Signed — UDIN pending')}};
+    if(res){closeModal();toast(res.info.status==='Completed'?'Certificate finalised — downloading signed PDF':'Signed — UDIN pending');certSaveFile(res.info.file)}};
 }
 function certUdinModal(r){
   const m=modal('Enter UDIN — '+esc(r.certNo),`<form class="f" id="cuf" onsubmit="return false"><label class="s2">UDIN (18 characters) *<input name="udin" maxlength="18" style="text-transform:uppercase;font-family:monospace"></label></form>`,
    '<span class="grow"></span><button class="btn" data-x>Cancel</button><button class="btn pri" id="cuSave">Save</button>','nar');
   $('#cuSave',m).onclick=async()=>{const o=formData(m.querySelector('#cuf'));const res=await run('certAddUdin',{id:r.id,udin:o.udin},null);
-    if(res){closeModal();toast(res.info.late?'UDIN saved (after the 15-day limit)':'UDIN saved — certificate completed')}};
+    if(res){closeModal();toast(res.info.late?'UDIN saved (after the 15-day limit) — downloading PDF':'UDIN saved — downloading signed PDF');certSaveFile(res.info.file)}};
 }
 
 /* ------- masters: Certificate Types & Template Formats ------- */
@@ -2098,9 +2111,15 @@ VIEWS.pdftools={
 VIEWS.certMasters={
   mount(el){
     el.innerHTML=`<div class="card"><div class="hd"><h3>Certificate types</h3>${can('certMasters')?'<button class="btn sm pri" id="ctNew">+ Add type</button>':''}</div><table class="t"><thead><tr><th>Name</th><th>Key amount field</th><th>Period field</th><th>Active</th><th></th></tr></thead><tbody id="ctBody"></tbody></table></div>
-    <div class="card" style="margin-top:16px"><div class="hd"><h3>Template formats</h3>${can('certMasters')?'<button class="btn sm pri" id="cfNew">+ Add format</button>':''}</div><table class="t"><thead><tr><th>Name</th><th>Type</th><th>Template doc</th><th>Version</th><th>Active</th><th></th></tr></thead><tbody id="cfBody"></tbody></table></div>`;
+    <div class="card" style="margin-top:16px"><div class="hd"><h3>Template formats</h3>${can('certMasters')?'<button class="btn sm" id="cfStd">Install standard formats</button> <button class="btn sm pri" id="cfNew">+ Add format</button>':''}</div><table class="t"><thead><tr><th>Name</th><th>Type</th><th>Template doc</th><th>Version</th><th>Active</th><th></th></tr></thead><tbody id="cfBody"></tbody></table></div>`;
     const a=$('#ctNew');if(a)a.onclick=()=>certTypeModal(null);
     const b=$('#cfNew');if(b)b.onclick=()=>certFormatModal(null);
+    const c=$('#cfStd');if(c)c.onclick=async()=>{
+      if(!await confirmBox('This creates the standard certificate templates (Net Worth, Turnover, Stock & Book Debts, Credit Facilities, ITR, Fixed Assets, Utilisation of Funds, GST Refund, Share Capital, Statutory Dues, Export Turnover, Expenditure) as Google Docs in your Drive, with the letterhead taken from Firm Settings. Formats already installed are skipped. It can take a minute or two.','Install',false))return;
+      let n=0,left=1,guard=0;
+      while(left>0&&guard++<12){const r=await run('certInstallStandard',{max:3});if(!r)return;const i=r.info||r;n+=i.created||0;left=i.remaining||0;if(!i.created)break;if(left>0)toast('Installed '+n+' so far…')}
+      toast(n?('Installed '+n+' standard format'+(n>1?'s':'')+(left>0?' — click again to continue':'')):'All standard formats are already installed');
+    };
   },
   update(){
     $('#ctBody').innerHTML=D.certTypes.map(t=>`<tr class="click" data-id="${t.id}"><td>${esc(t.name)}</td><td class="sm" style="font-family:monospace">${esc(t.keyField||'—')}</td><td class="sm" style="font-family:monospace">${esc(t.periodField||'—')}</td><td>${t.active!==false?pill('Active','p-green'):pill('Inactive','p-gray')}</td><td></td></tr>`).join('');
