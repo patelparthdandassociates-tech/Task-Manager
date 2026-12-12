@@ -369,7 +369,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
    PASTE YOUR APPS SCRIPT WEB APP URL BETWEEN THE QUOTES (it ends with /exec)
    ================================================================================= */
 const DEFAULT_FIRM='Patel Parth D & Associates';
-const UI_VERSION='10.3';
+const UI_VERSION='10.5';
 const WEB_APP_URL='https://script.google.com/macros/s/AKfycbywXUukgpnngf8Gj1D-2T2A2J-7qSz76Ep3a1Da5h-Ca3mJ2SwyTVjL1f9Vn1UnHLjdHg/exec';
 
 /* ---------------- constants ---------------- */
@@ -2064,6 +2064,28 @@ function certNewModal(){
     if(r){closeModal();toast('Draft '+r.info.certNo+' created — Word file downloaded');certSaveFile(r.info.file)}
   };
 }
+async function certEditModal(id){
+  const r=D.certificates.find(x=>x.id===id);if(!r)return;
+  const fmt=D.certFormats.find(f=>f.id===r.formatId);if(!fmt){toast('The template format of this certificate no longer exists',true);return}
+  let fd;busy(true);try{fd=await call('certGet',{id})}catch(e){handleErr(e);return}finally{busy(false)}
+  const fields=certParseFields(fmt.fields);
+  const m=modal('Edit draft — '+esc(r.certNo),`<div class="note sm">Client, certificate type and format cannot be changed (create a new certificate for that). The certificate number <b>${esc(r.certNo)}</b> stays the same.${r.status==='Approved'?' <b>This certificate is approved; after you save it goes back to Draft and needs approval again.</b>':''}</div>
+   <form class="f" id="cef" onsubmit="return false">
+   <label>Client<input value="${esc(cName(r.clientId))}" disabled></label><label>Type / format<input value="${esc(r.typeName)} — ${esc(r.formatName)}" disabled></label>
+   <div id="ceFields" style="display:contents">${fields.map(f=>certFieldHtml(f,fd.values[f.key])).join('')}</div>
+   <label class="s2">Addressee *<textarea name="addressee" rows="2">${esc(r.addressee)}</textarea></label>
+   <label class="s2">Purpose *<input name="purpose" value="${esc(r.purpose)}"></label>
+   <label>Place of signing<input name="place" value="${esc(r.place||'')}"></label><label>Additional paragraph (optional)<input name="additionalPara" value="${esc(r.additionalPara||'')}"></label>
+   <label>Signing partner<input name="partnerName" value="${esc(r.partnerName||'')}"></label><label>Membership no.<input name="membershipNo" value="${esc(r.membershipNo||'')}"></label>
+   <label>Client signatory name<input name="signatoryName" value="${esc(fd.signatoryName||'')}"></label><label>Client signatory designation<input name="signatoryDesignation" value="${esc(fd.signatoryDesignation||'')}"></label>
+   </form>`,'<span class="grow"></span><button class="btn" data-x>Cancel</button><button class="btn pri" id="ceSave">Save changes</button>','wide');
+  certWireGrids(m);
+  m.querySelector('#ceSave').onclick=async()=>{
+    const {top,values}=certCollectValues(m.querySelector('#cef'));
+    const res=await run('certUpdate',{id:r.id,addressee:top.addressee,purpose:top.purpose,place:top.place,additionalPara:top.additionalPara,partnerName:top.partnerName,membershipNo:top.membershipNo,signatoryName:top.signatoryName,signatoryDesignation:top.signatoryDesignation,values},null);
+    if(res){closeModal();toast('Draft '+res.info.certNo+' updated — Word file downloaded');certSaveFile(res.info.file)}
+  };
+}
 function certOpenModal(id){
   const r=D.certificates.find(x=>x.id===id);if(!r)return;
   const canAppr=can('certApprove'),canEdit=can('certEdit');
@@ -2074,22 +2096,28 @@ function certOpenModal(id){
     ['Sign date / UDIN',(r.signDate?fD(r.signDate):'—')+' / '+esc(r.udin||'—')]];
   const body=`<table class="t"><tbody>${rows.map(([k,v])=>`<tr><td class="mut sm" style="width:160px">${k}</td><td>${v}</td></tr>`).join('')}</tbody></table>
    <p class="sm mut" style="margin:10px 0 0">The certificate is generated from the template wording each time — no Google Doc or Drive file is created. Use <b>Print / Save as PDF</b> for the signed PDF and keep the copy you save.</p>
+   ${['Completed','Delivered'].includes(r.status)?(r.isFrozen?'<div class="note sm" style="margin-top:10px">🔒 <b>Frozen as signed.</b> Every download gives exactly the wording that was signed. It cannot be changed unless the Super Admin regenerates it with a written reason (recorded in the audit trail).</div>':'<div class="note sm" style="margin-top:10px">This certificate was signed before freezing was added, so it is still built from the current wording. The Super Admin can freeze it now with <b>Regenerate</b>.</div>'):''}
    <div class="bar" style="margin-top:10px"><button class="btn" id="cDlDocx">Download Word (.doc)</button><button class="btn" id="cDlPdf">Print / Save as PDF</button></div>`;
   const foot=[];
+  if(['Draft','Approved','Sent Back'].includes(r.status)&&canEdit)foot.push('<button class="btn" id="cEdit">Edit draft</button>');
   if(r.status==='Draft'&&canAppr)foot.push('<button class="btn pri" id="cApprove">Approve</button><button class="btn dan" id="cSendBack">Send back</button>');
   if(r.status==='Approved'&&canAppr)foot.push('<button class="btn dan" id="cSendBack">Send back</button>');
   if(r.status==='Sent Back'&&canEdit)foot.push('<button class="btn pri" id="cResubmit">Resubmit</button>');
   if((r.status==='Approved'||r.status==='Draft')&&canAppr)foot.push('<button class="btn pri" id="cFinalise">Finalise (sign date + UDIN)</button>');
   if(r.status==='UDIN Pending'&&canAppr)foot.push('<button class="btn pri" id="cAddUdin">Enter UDIN</button>');
   if(r.status==='Completed'&&canEdit)foot.push('<button class="btn pri" id="cDelivered">Mark delivered</button>');
+  if(['Completed','Delivered'].includes(r.status)&&D.me.role==='admin')foot.push('<button class="btn" id="cRegen">'+(r.isFrozen?'Regenerate (admin)':'Freeze now (admin)')+'</button>');
   if(['Draft','Approved','Sent Back','UDIN Pending','Completed','Delivered'].includes(r.status)&&canAppr)foot.push('<button class="btn dan" id="cCancel">Cancel</button>');
   const m=modal('Certificate '+esc(r.certNo),body,'<span class="grow"></span><button class="btn" data-x>Close</button>'+foot.join(''),'wide');
   const b=id2=>m.querySelector('#'+id2);
+  if(b('cEdit'))b('cEdit').onclick=()=>{closeModal();certEditModal(r.id)};
   if(b('cApprove'))b('cApprove').onclick=async()=>{if(await run('certAction',{id:r.id,act:'approve'},'Approved'))closeModal()};
   if(b('cSendBack'))b('cSendBack').onclick=async()=>{const c=prompt('Reason / changes required:');if(!c)return;if(await run('certAction',{id:r.id,act:'sendBack',comment:c},'Sent back'))closeModal()};
   if(b('cResubmit'))b('cResubmit').onclick=async()=>{if(await run('certAction',{id:r.id,act:'resubmit'},'Resubmitted'))closeModal()};
   if(b('cDelivered'))b('cDelivered').onclick=async()=>{if(await run('certAction',{id:r.id,act:'markDelivered'},'Marked delivered'))closeModal()};
   if(b('cCancel'))b('cCancel').onclick=async()=>{const reason=prompt('Reason for cancellation:');if(!reason)return;if(await run('certAction',{id:r.id,act:'cancel',reason},'Cancelled'))closeModal()};
+  if(b('cRegen'))b('cRegen').onclick=async()=>{if(!await confirmBox('This changes a certificate that has already been signed. It will be rebuilt with the CURRENT wording and frozen again. Continue?','Continue'))return;
+    const reason=prompt('Reason for regenerating the signed certificate (recorded in the audit trail):');if(!reason||!reason.trim())return;if(await run('certAction',{id:r.id,act:'regenerate',reason},'Regenerated and frozen'))closeModal()};
   if(b('cDlDocx'))b('cDlDocx').onclick=()=>certDl(r.id,'word');
   if(b('cDlPdf'))b('cDlPdf').onclick=()=>certDl(r.id,'print');
   if(b('cFinalise'))b('cFinalise').onclick=()=>certFinaliseModal(r);
