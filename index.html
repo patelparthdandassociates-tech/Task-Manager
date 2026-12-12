@@ -1922,20 +1922,21 @@ function certParseGridCols(spec){
 function certParseFields(text){
   return String(text||'').split(/\r?\n/).map(l=>l.trim()).filter(l=>l&&l.indexOf('#')!==0).map(l=>{
     const p=l.split('|');const key=String(p[0]).trim().toUpperCase().replace(/[^A-Z0-9_]/g,'');const label=(p[1]||key).trim();
-    let type=(p[2]||'text').trim(),expr='',cols=null,totalLabel='';
+    let type=(p[2]||'text').trim(),expr='',cols=null,totalLabel='',dynCols=false,seedRows=null;
     const g=type.match(/^grid:(.*)$/i);
-    if(g){const parts=g[1].split(';');parts.filter(x=>/^\s*@/.test(x)).forEach(x=>{const m2=x.trim().match(/^@(\w+)=(.*)$/);if(m2&&m2[1].toLowerCase()==='total')totalLabel=m2[2].trim()});
+    if(g){const parts=g[1].split(';');parts.filter(x=>/^\s*@/.test(x)).forEach(x=>{const m2=x.trim().match(/^@(\w+)=(.*)$/);if(!m2)return;const k=m2[1].toLowerCase();if(k==='total')totalLabel=m2[2].trim();if(k==='dyn')dynCols=m2[2].trim()!=='0';if(k==='rows')seedRows=m2[2].split('~').map(z=>z.trim()).filter(Boolean)});
       cols=certParseGridCols(parts.filter(x=>!/^\s*@/.test(x)).join(';'));type='grid'}
     const m=type.match(/^(calc|fxcalc):(.*)$/i);if(m){expr=m[2].toUpperCase().replace(/\s/g,'');type=m[1]}
     type=type.toLowerCase();const def=String(p[3]||'').replace(/\\n/g,'\n');
-    return{key,label,type,expr,def,cols,totalLabel,optional:/\(optional\)/i.test(label)};
+    return{key,label,type,expr,def,cols,totalLabel,dynCols,seedRows,optional:/\(optional\)/i.test(label)};
   });
 }
 function certFieldHtml(f,v){
   const lbl=esc(f.label.replace(/\s*\(optional\)/i,''))+(f.optional?' <span class="mut sm">(optional)</span>':' *');
   if(f.type==='grid'){
-    const cols=f.cols||[];
-    const rows=(Array.isArray(v)?v:(v&&v.rows)||[]).length?(Array.isArray(v)?v:v.rows):(f.def?f.def.split(/\r?\n/).filter(Boolean).map(()=>cols.map(()=>'')):[cols.map(()=>'')]);
+    const cols=(f.dynCols&&v&&Array.isArray(v.cols)&&v.cols.length?v.cols:f.cols)||[];
+    const rows=(Array.isArray(v)?v:(v&&v.rows)||[]).length?(Array.isArray(v)?v:v.rows):(f.seedRows&&f.seedRows.length?f.seedRows.map(t=>cols.map((c,i)=>i===0?t:'')):(f.def?f.def.split(/\r?\n/).filter(Boolean).map(()=>cols.map(()=>'')):[cols.map(()=>'')]));
+    if(f.dynCols)return `<div class="s2"><label>${lbl}</label><div class="note sm">You can rename the year headings, add or remove year columns, and add or remove rows. Rows left completely blank are not printed.</div><div class="tw"><table class="t cgTable" data-dyn="1" data-key="${esc(f.key)}" data-cols='${esc(JSON.stringify(cols))}'><thead>${certDynHead(cols)}</thead><tbody>${rows.map(r=>certGridRowHtml(cols,r)).join('')}</tbody></table></div><button type="button" class="btn sm" data-cgadd="${esc(f.key)}">+ Add row</button> <button type="button" class="btn sm" data-cgcadd="${esc(f.key)}">+ Add year / column</button></div>`;
     return `<div class="s2"><label>${lbl}</label><div class="tw"><table class="t cgTable" data-key="${esc(f.key)}" data-cols='${esc(JSON.stringify(cols))}'><thead><tr>${cols.map(c=>`<th>${esc(c.label)}</th>`).join('')}<th></th></tr></thead><tbody>${rows.map(r=>certGridRowHtml(cols,r)).join('')}</tbody></table></div><button type="button" class="btn sm" data-cgadd="${esc(f.key)}">+ Add row</button></div>`;
   }
   if(f.type==='calc'||f.type==='fxcalc')return `<div class="s2 sm mut">${lbl.replace(' *','')} — calculated automatically from the figures above.</div>`;
@@ -1954,7 +1955,17 @@ function certGridRowHtml(cols,row){
     return `<td><input value="${val}" ${c.numeric?'inputmode="decimal"':''}></td>`;
   }).join('')}<td><button type="button" class="btn sm dan" data-cgdel>✕</button></td></tr>`;
 }
+function certDynHead(cols){return '<tr>'+cols.map((c,i)=>i===0?`<th>${esc(c.label)}</th>`:`<th style="min-width:130px"><div style="display:flex;gap:2px"><input class="cgh" value="${esc(c.label)}" style="width:100%;font-weight:600"><button type="button" class="btn sm dan" data-cgcdel="${i}" title="Remove this column">✕</button></div></th>`).join('')+'<th></th></tr>'}
+function certDynState(t){const cols=JSON.parse(t.dataset.cols);$$('thead .cgh',t).forEach((inp,k)=>{if(cols[k+1])cols[k+1].label=inp.value.trim()||'-'});
+  const rows=$$('tbody tr',t).map(tr=>[...tr.querySelectorAll('td')].slice(0,cols.length).map(td=>(td.querySelector('select,input')||{}).value||''));return{cols,rows}}
+function certDynDraw(t,st){t.dataset.cols=JSON.stringify(st.cols);t.querySelector('thead').innerHTML=certDynHead(st.cols);t.querySelector('tbody').innerHTML=st.rows.map(r=>certGridRowHtml(st.cols,r)).join('');certWireRow(t);certWireHead(t);certRenumberGrid(t)}
+function certWireHead(t){$$('[data-cgcdel]',t).forEach(b=>b.onclick=()=>{const st=certDynState(t);if(st.cols.length<=2){toast('Keep at least one column',true);return}
+  const k=+b.dataset.cgcdel;st.cols.splice(k,1);st.rows=st.rows.map(r=>{r=r.slice();r.splice(k,1);return r});certDynDraw(t,st)})}
+function certNextYearLabel(l){const m=String(l||'').match(/^(.*?)(\d{4})-(\d{2})(.*)$/);if(!m)return '';const y=+m[2]+1;return m[1]+y+'-'+String((+m[3]+1)%100).padStart(2,'0')+m[4]}
 function certWireGrids(root){
+  $$('.cgTable[data-dyn]',root).forEach(t=>certWireHead(t));
+  $$('[data-cgcadd]',root).forEach(b=>b.onclick=()=>{const t=root.querySelector(`.cgTable[data-key="${b.dataset.cgcadd}"]`);const st=certDynState(t);const last=st.cols[st.cols.length-1];
+    st.cols.push(Object.assign({},last,{label:certNextYearLabel(last.label)||'New column'}));st.rows=st.rows.map(r=>r.concat(['']));certDynDraw(t,st);const hs=t.querySelectorAll('.cgh');if(hs.length)hs[hs.length-1].focus()});
   $$('.cgTable',root).forEach(t=>certRenumberGrid(t));
   $$('[data-cgadd]',root).forEach(b=>b.onclick=()=>{
     const t=root.querySelector(`.cgTable[data-key="${b.dataset.cgadd}"]`);
@@ -1969,6 +1980,7 @@ function certWireRow(t){
 }
 function certRenumberGrid(t){$$('tbody tr',t).forEach((tr,i)=>{const c=tr.querySelector('.cgsr');if(c)c.textContent=String(i+1)});}
 function certReadGrid(t){
+  if(t.dataset.dyn){const st=certDynState(t);st.rows=st.rows.filter(r=>r.some(v=>String(v).trim()!==''));return st}
   const cols=JSON.parse(t.dataset.cols);
   const rows=$$('tbody tr',t).map(tr=>{
     const cells=[...tr.querySelectorAll('td')];
