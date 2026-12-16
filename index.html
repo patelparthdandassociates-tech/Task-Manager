@@ -369,7 +369,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
    PASTE YOUR APPS SCRIPT WEB APP URL BETWEEN THE QUOTES (it ends with /exec)
    ================================================================================= */
 const DEFAULT_FIRM='Patel Parth D & Associates';
-const UI_VERSION='10.13';
+const UI_VERSION='10.14';
 const WEB_APP_URL='https://script.google.com/macros/s/AKfycbywXUukgpnngf8Gj1D-2T2A2J-7qSz76Ep3a1Da5h-Ca3mJ2SwyTVjL1f9Vn1UnHLjdHg/exec';
 
 /* ---------------- constants ---------------- */
@@ -2130,11 +2130,14 @@ VIEWS.certs={
   }
 };
 function certTypeOpts(typeId){return D.certFormats.filter(f=>f.typeId===typeId&&f.active!==false).map(f=>[f.id,f.name])}
+function certTaskOpts(clientId,cur){const L=(D.tasks||[]).filter(t=>t.clientId===clientId&&(t.status!=='Completed'||t.id===cur)).sort((a,b)=>String(a.dueDate||'').localeCompare(String(b.dueDate||'')));
+  return opts([['','— No task link —'],['__new__','➕ Create a task for this certificate'],...L.map(t=>[t.id,t.title+(t.period?' · '+t.period:'')+' ('+t.status+')'])],cur||'')}
 function certNewModal(){
   const S=D.settings;
   const v={clientId:'',typeId:'',formatId:'',addressee:'',purpose:'',place:S.firmCity||'',additionalPara:'',partnerName:S.signatoryName||'',membershipNo:S.signatoryMembership||'',signatoryName:'',signatoryDesignation:''};
   const body=()=>`<form class="f" id="cnf" onsubmit="return false">
-   <label>Client *<select name="clientId">${opts([['','— Select —'],...activeClients().map(c=>[c.id,c.name])],v.clientId)}</select></label>
+   <label>Client *<select name="clientId" id="cnCl">${opts([['','— Select —'],...activeClients().map(c=>[c.id,c.name])],v.clientId)}</select></label>
+   <label>Linked task <span class="mut sm">(completed automatically when the UDIN is entered)</span><select name="taskId" id="cnTask">${certTaskOpts('','')}</select></label>
    <label>Certificate type *<select id="cnType">${opts([['','— Select —'],...D.certTypes.filter(t=>t.active!==false).map(t=>[t.id,t.name])],v.typeId)}</select></label>
    <label class="s2">Template format *<select id="cnFormat" name="formatId">${opts([['','— Select a type first —']],'')}</select></label>
    <div id="cnFields"></div>
@@ -2152,6 +2155,7 @@ function certNewModal(){
     $('#cnFields',m).innerHTML='';
   };
   $('#cnType',m).onchange=renderFormat;
+  $('#cnCl',m).onchange=()=>{$('#cnTask',m).innerHTML=certTaskOpts($('#cnCl',m).value,'')};
   $('#cnFormat',m).onchange=()=>{
     const fmt=D.certFormats.find(f=>f.id===$('#cnFormat',m).value);
     const box=$('#cnFields',m);
@@ -2164,7 +2168,7 @@ function certNewModal(){
     const {top,values}=certCollectValues(m.querySelector('#cnf'));
     const formatId=$('#cnFormat',m).value;
     if(!top.clientId||!formatId){toast('Pick a client and a template format',true);return}
-    const r=await run('certCreate',{clientId:top.clientId,formatId,addressee:top.addressee,purpose:top.purpose,place:top.place,additionalPara:top.additionalPara,partnerName:top.partnerName,membershipNo:top.membershipNo,signatoryName:top.signatoryName,signatoryDesignation:top.signatoryDesignation,letterhead:top.lhPrint?'print':'preprinted',values},null);
+    const r=await run('certCreate',{clientId:top.clientId,taskId:top.taskId||'',formatId,addressee:top.addressee,purpose:top.purpose,place:top.place,additionalPara:top.additionalPara,partnerName:top.partnerName,membershipNo:top.membershipNo,signatoryName:top.signatoryName,signatoryDesignation:top.signatoryDesignation,letterhead:top.lhPrint?'print':'preprinted',values},null);
     if(r){closeModal();toast('Draft '+r.info.certNo+' created — Word file downloaded');certSaveFile(r.info.file)}
   };
 }
@@ -2176,6 +2180,7 @@ async function certEditModal(id){
   const m=modal('Edit draft — '+esc(r.certNo),`<div class="note sm">Client, certificate type and format cannot be changed (create a new certificate for that). The certificate number <b>${esc(r.certNo)}</b> stays the same.${r.status==='Approved'?' <b>This certificate is approved; after you save it goes back to Draft and needs approval again.</b>':''}</div>
    <form class="f" id="cef" onsubmit="return false">
    <label>Client<input value="${esc(cName(r.clientId))}" disabled></label><label>Type / format<input value="${esc(r.typeName)} — ${esc(r.formatName)}" disabled></label>
+   <label class="s2">Linked task <span class="mut sm">(completed automatically when the UDIN is entered)</span><select name="taskId">${certTaskOpts(r.clientId,r.taskId||'')}</select></label>
    <div id="ceFields" style="display:contents">${fields.map(f=>certFieldHtml(f,fd.values[f.key])).join('')}</div>
    <label class="s2">Addressee *<textarea name="addressee" rows="2">${esc(r.addressee)}</textarea></label>
    <label class="s2">Purpose *<input name="purpose" value="${esc(r.purpose)}"></label>
@@ -2187,7 +2192,7 @@ async function certEditModal(id){
   certWireGrids(m);
   m.querySelector('#ceSave').onclick=async()=>{
     const {top,values}=certCollectValues(m.querySelector('#cef'));
-    const res=await run('certUpdate',{id:r.id,addressee:top.addressee,purpose:top.purpose,place:top.place,additionalPara:top.additionalPara,partnerName:top.partnerName,membershipNo:top.membershipNo,signatoryName:top.signatoryName,signatoryDesignation:top.signatoryDesignation,letterhead:top.lhPrint?'print':'preprinted',values},null);
+    const res=await run('certUpdate',{id:r.id,taskId:top.taskId||'',addressee:top.addressee,purpose:top.purpose,place:top.place,additionalPara:top.additionalPara,partnerName:top.partnerName,membershipNo:top.membershipNo,signatoryName:top.signatoryName,signatoryDesignation:top.signatoryDesignation,letterhead:top.lhPrint?'print':'preprinted',values},null);
     if(res){closeModal();toast('Draft '+res.info.certNo+' updated — Word file downloaded');certSaveFile(res.info.file)}
   };
 }
@@ -2198,7 +2203,8 @@ function certOpenModal(id){
     ['Addressee',esc(r.addressee)],['Purpose',esc(r.purpose)],['Prepared by',esc(r.preparedBy)+' on '+fD(r.date)],
     ['Signing partner',esc(r.partnerName)+' (M.No. '+esc(r.membershipNo)+')'],
     ['Reviewed by',esc(r.reviewedBy||'—')+(r.reviewComment?' — '+esc(r.reviewComment):'')],
-    ['Sign date / UDIN',(r.signDate?fD(r.signDate):'—')+' / '+esc(r.udin||'—')]];
+    ['Sign date / UDIN',(r.signDate?fD(r.signDate):'—')+' / '+esc(r.udin||'—')],
+    ['Linked task',(()=>{const t=r.taskId&&(D.tasks||[]).find(x=>x.id===r.taskId);return t?esc(t.title)+' ('+esc(t.status)+')':'—'})()]];
   const body=`<table class="t"><tbody>${rows.map(([k,v])=>`<tr><td class="mut sm" style="width:160px">${k}</td><td>${v}</td></tr>`).join('')}</tbody></table>
    <p class="sm mut" style="margin:10px 0 0">The certificate is generated from the template wording each time — no Google Doc or Drive file is created. Use <b>Print / Save as PDF</b> for the signed PDF and keep the copy you save.</p>
    ${['Completed','Delivered'].includes(r.status)?(r.isFrozen?'<div class="note sm" style="margin-top:10px">🔒 <b>Frozen as signed.</b> Every download gives exactly the wording that was signed. It cannot be changed unless the Super Admin regenerates it with a written reason (recorded in the audit trail).</div>':'<div class="note sm" style="margin-top:10px">This certificate was signed before freezing was added, so it is still built from the current wording. The Super Admin can freeze it now with <b>Regenerate</b>.</div>'):''}
@@ -2277,9 +2283,10 @@ VIEWS.docushield={
 VIEWS.certMasters={
   mount(el){
     el.innerHTML=`<div class="card"><div class="hd"><h3>Certificate types</h3>${can('certMasters')?'<button class="btn sm pri" id="ctNew">+ Add type</button>':''}</div><table class="t"><thead><tr><th>Name</th><th>Key amount field</th><th>Period field</th><th>Active</th><th></th></tr></thead><tbody id="ctBody"></tbody></table></div>
-    <div class="card" style="margin-top:16px"><div class="hd"><h3>Template formats</h3>${can('certMasters')?'<button class="btn sm" id="cfStd">Install standard formats</button> <button class="btn sm pri" id="cfNew">+ Add format</button>':''}</div><table class="t"><thead><tr><th>Name</th><th>Type</th><th>Wording</th><th>Version</th><th>Active</th><th></th></tr></thead><tbody id="cfBody"></tbody></table></div>`;
+    <div class="card" style="margin-top:16px"><div class="hd"><h3>Template formats</h3>${can('certMasters')?'<button class="btn sm" id="cfLnk" title="One-time: put the UDIN of certificates signed earlier into the UDIN register">Link signed certificates to UDIN register</button> <button class="btn sm" id="cfStd">Install standard formats</button> <button class="btn sm pri" id="cfNew">+ Add format</button>':''}</div><table class="t"><thead><tr><th>Name</th><th>Type</th><th>Wording</th><th>Version</th><th>Active</th><th></th></tr></thead><tbody id="cfBody"></tbody></table></div>`;
     const a=$('#ctNew');if(a)a.onclick=()=>certTypeModal(null);
     const b=$('#cfNew');if(b)b.onclick=()=>certFormatModal(null);
+    const lk=$('#cfLnk');if(lk)lk.onclick=async()=>{const r=await run('certLinkRegister',{},null);if(r)toast((r.info.linked||0)+' signed certificate(s) added to the UDIN register')};
     const c=$('#cfStd');if(c)c.onclick=async()=>{
       if(!await confirmBox('This adds the standard certificate formats (Net Worth, Turnover, Stock & Book Debts, Credit Facilities, ITR, Fixed Assets, Utilisation of Funds, GST Refund, Share Capital, Statutory Dues, Export Turnover, Expenditure). The wording is stored inside this portal — nothing is created in Google Drive. Formats already installed are skipped. You can edit the wording of any format afterwards.','Install',false))return;
       let n=0,left=1,guard=0;
