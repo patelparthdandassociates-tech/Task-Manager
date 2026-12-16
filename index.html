@@ -369,7 +369,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
    PASTE YOUR APPS SCRIPT WEB APP URL BETWEEN THE QUOTES (it ends with /exec)
    ================================================================================= */
 const DEFAULT_FIRM='Patel Parth D & Associates';
-const UI_VERSION='10.10';
+const UI_VERSION='10.11';
 const WEB_APP_URL='https://script.google.com/macros/s/AKfycbywXUukgpnngf8Gj1D-2T2A2J-7qSz76Ep3a1Da5h-Ca3mJ2SwyTVjL1f9Vn1UnHLjdHg/exec';
 
 /* ---------------- constants ---------------- */
@@ -3002,6 +3002,8 @@ function gridCell(c,code,per,TI){
   const app=gridApplies(c,code);
   if(!task&&!app)return null;
   const due=task&&task.dueDate||gridDue(t,per),td=today();
+  const nm=!task&&c.naPeriods&&!Array.isArray(c.naPeriods)?c.naPeriods[code+'|'+per.key]:null;
+  if(nm)return {code,t,per,task:null,due,s:'na',na:nm,c};
   let s;
   if(task){if(task.status==='Completed')s='ok';else if(due<td)s='od';else if(task.status==='Not Started')s='nd';else s='ip'}
   else s=due<td?(GRID_OPTIONAL[code]?'na':'mi'):'nd';
@@ -3025,7 +3027,7 @@ function gridResolve(type,c,p,TI){
 }
 const G_CLK='<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';
 const G_ICON={ok:'✓',ip:G_CLK,od:'✗',mi:'✗',nd:'○'};
-const G_TIP={ok:'Filed',ip:'In progress',od:'Overdue',mi:'Overdue – no task recorded',nd:'Not yet due'};
+const G_TIP={na:'Not applicable',ok:'Filed',ip:'In progress',od:'Overdue',mi:'Overdue – no task recorded',nd:'Not yet due'};
 function gridCodeLbl(t){const [code,key]=String(t.genKey||'').split('|');const x=(typeof TPL!=='undefined'?TPL:[]).find(y=>y.code===code);return (x?x.name:code)+' · '+key}
 function gridPick(done){
   const list=D.tasks.filter(t=>String(t.genKey||'').includes('|')&&String(t.id).indexOf('__')<0&&wtDef(t.scope).grid).sort((a,b)=>cName(a.clientId).localeCompare(cName(b.clientId))||String(a.genKey).localeCompare(String(b.genKey)));
@@ -3061,7 +3063,7 @@ function gridTableHtml(cols,rows,sub){
   const pct=cols.map((_,i)=>{const due=rows.map(r=>r.cells[i]).filter(x=>x&&x.s!=='nd'&&x.s!=='na');return due.length?Math.round(100*due.filter(x=>x.s==='ok').length/due.length):null});
   return `<table class="cgrid"><thead><tr><th class="cn">Client</th>${cols.map(c=>`<th>${esc(c.label)}</th>`).join('')}<th>Filed</th></tr></thead><tbody>${rows.map((r,ri)=>{const due=r.cells.filter(x=>x&&x.s!=='nd'&&x.s!=='na'),ok=due.filter(x=>x.s==='ok').length;
     return `<tr><td class="cn" title="${esc(r.c.name)}"><span class="lnk" data-gc="${esc(r.c.id)}">${esc(r.c.name)}</span>${sub?sub(r.c):''}</td>${r.cells.map((x,ci)=>{if(!x)return '<td><span class="gc">–</span></td>';
-      const tip=`${x.t.name} · ${x.per.label||''}${x.task&&x.task.scope?' · '+scopeLbl(x.task.scope):''}\n${G_TIP[x.s]}${x.task&&x.task.completedOn&&x.s==='ok'?' on '+fD(x.task.completedOn):''}${x.task&&x.task.arn?'\nARN: '+x.task.arn:''}\nDue ${fD(x.due)}${x.task&&x.task.assigneeId&&typeof uName==='function'&&D.users&&D.users.length?'\nWith '+uName(x.task.assigneeId):''}`;
+      const tip=`${x.t.name} · ${x.per.label||''}${x.task&&x.task.scope?' · '+scopeLbl(x.task.scope):''}\n${x.na?'Not applicable'+(x.na.r?' – '+x.na.r:''):G_TIP[x.s]}${x.task&&x.task.completedOn&&x.s==='ok'?' on '+fD(x.task.completedOn):''}${x.task&&x.task.arn?'\nARN: '+x.task.arn:''}\nDue ${fD(x.due)}${x.task&&x.task.assigneeId&&typeof uName==='function'&&D.users&&D.users.length?'\nWith '+uName(x.task.assigneeId):''}`;
       return `<td><button class="gc ${x.s==='mi'?'od':x.s==='na'?'':x.s}" data-g="${ri}|${ci}" title="${esc(tip)}">${x.s==='na'?'–':G_ICON[x.s]}</button></td>`}).join('')}<td class="sm ${due.length&&ok<due.length?'over':''}">${due.length?ok+'/'+due.length:'—'}</td></tr>`}).join('')}</tbody>
     <tfoot><tr><td class="cn sm mut">% filed (due so far)</td>${pct.map(v=>`<td class="sm">${v==null?'':v+'%'}</td>`).join('')}<td></td></tr></tfoot></table>`;
 }
@@ -3118,12 +3120,21 @@ VIEWS.grid={
   cellClick(x){
     if(!x)return;
     if(x.task){taskModal(x.task.id);return}
+    if(x.na){
+      const lb=this.item(x).period;
+      if(!can('generator')){toast(`${x.t.name} · ${lb}: Not applicable${x.na.r?' – '+x.na.r:''}`);return}
+      const mm=modal(`${esc(x.c.name)} · ${esc(x.t.name)}`,`<p><b>${esc(lb)}</b> is marked <b>Not applicable</b>.</p><div class="sm mut">${x.na.r?'Reason: '+esc(x.na.r)+'<br>':''}${x.na.by&&typeof uName==='function'?'Marked by '+esc(uName(x.na.by))+(x.na.at?' on '+esc(fD(String(x.na.at).slice(0,10))):''):''}</div>`,
+        `<button class="btn" data-x>Close</button><span class="grow"></span><button class="btn pri" id="gnRm">Remove “Not applicable”</button>`,'nar');
+      mm.querySelector('#gnRm').onclick=async()=>{const r=await run('gridNA',{clientId:x.c.id,code:x.code,key:x.per.key,on:false},'Not applicable removed');if(r)closeModal()};
+      return}
     if(!can('generator')){toast('No task yet for this period – ask your manager to create it from the compliance calendar.',true);return}
     const self=this,lbl=this.item(x).period;
     const m=modal(`${esc(x.c.name)} · ${esc(x.t.name)}`,`<p>No task exists for <b>${esc(lbl)}</b> (due ${fD(x.due)}).</p>
       <div class="f"><label>Filed on<input type="date" id="gmD" value="${x.due<today()?x.due:today()}"></label><label>ARN / acknowledgement no.<input id="gmA" placeholder="Optional"></label>
-      <label class="chk s2"><input type="checkbox" id="gmB"> Bill this work (add to unbilled fees)</label></div>`,
-      `<button class="btn" id="gmT">Create open task instead</button><span class="grow"></span><button class="btn" data-x>Cancel</button><button class="btn pri" id="gmGo">Mark as filed</button>`,'nar');
+      <label class="chk s2"><input type="checkbox" id="gmB"> Bill this work (add to unbilled fees)</label></div>
+      <div class="f" style="margin-top:10px"><label class="s2">Reason, if this return is not applicable for this period<input id="gmR" maxlength="120" placeholder="e.g. GST registration cancelled / Nil – not required"></label></div>`,
+      `<button class="btn" id="gmT">Create open task instead</button><button class="btn" id="gmN">Mark as not applicable</button><span class="grow"></span><button class="btn" data-x>Cancel</button><button class="btn pri" id="gmGo">Mark as filed</button>`,'nar');
+    m.querySelector('#gmN').onclick=async()=>{const r=await run('gridNA',{clientId:x.c.id,code:x.code,key:x.per.key,on:true,reason:$('#gmR').value},'Marked as not applicable');if(r)closeModal()};
     m.querySelector('#gmGo').onclick=async()=>{const r=await run('markFiled',{items:[self.item(x,{completedOn:$('#gmD').value,arn:$('#gmA').value,billable:$('#gmB').checked})]},'Marked as filed');if(r)closeModal()};
     m.querySelector('#gmT').onclick=async()=>{const it=self.item(x);delete it.arn;delete it.completedOn;delete it.billable;it.assigneeId=x.c.inchargeId||'';it.reviewerId='';it.priority='Medium';const r=await run('createTasks',{tasks:[it]},'Task created');if(r){closeModal();taskModal(it.id)}};
   },
@@ -3143,7 +3154,7 @@ VIEWS.grid={
   async excel(){
     const {type,cols,rows}=this.last||this.model();
     try{await loadXLSX()}catch(e){toast('Excel library could not load – check internet',true);return}
-    const W={ok:'Filed',ip:'In progress',od:'Overdue',mi:'Overdue',nd:'Not due',na:''};
+    const W={ok:'Filed',ip:'In progress',od:'Overdue',mi:'Overdue',nd:'Not due',na:'N/A'};
     const aoa=[[`${D.settings.firmName||DEFAULT_FIRM} – ${type.l} – FY ${fyLong(type.f==='A'?GF.fyA:GF.fy)}`],[],['Client','PAN','In-charge','Work through',...cols.map(c=>c.label)]];
     rows.forEach(r=>aoa.push([r.c.name,r.c.pan||'',r.c.inchargeId?uName(r.c.inchargeId):'',r.c.consultantId?cName(r.c.consultantId):'Direct',...r.cells.map(x=>x?(W[x.s]+(x.task&&x.task.completedOn&&x.s==='ok'?' '+fD(x.task.completedOn):'')+(x.task&&x.task.arn?' · '+x.task.arn:'')):'N/A')]));
     const wb=XLSX.utils.book_new(),ws=XLSX.utils.aoa_to_sheet(aoa);ws['!cols']=[{wch:32},{wch:12},{wch:16},{wch:24},...cols.map(()=>({wch:16}))];
