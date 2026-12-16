@@ -369,7 +369,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
    PASTE YOUR APPS SCRIPT WEB APP URL BETWEEN THE QUOTES (it ends with /exec)
    ================================================================================= */
 const DEFAULT_FIRM='Patel Parth D & Associates';
-const UI_VERSION='10.14';
+const UI_VERSION='10.17';
 const WEB_APP_URL='https://script.google.com/macros/s/AKfycbywXUukgpnngf8Gj1D-2T2A2J-7qSz76Ep3a1Da5h-Ca3mJ2SwyTVjL1f9Vn1UnHLjdHg/exec';
 
 /* ---------------- constants ---------------- */
@@ -1513,7 +1513,7 @@ VIEWS.settings={
      <div class="card"><div class="hd"><h3>Bank & signatory</h3></div><div class="bd"><div class="f">
       ${inp('bankAccountName','Account name')}${inp('bankName','Bank name')}${inp('bankAccount','Account number')}${inp('bankIfsc','IFSC','','style="text-transform:uppercase"')}${inp('bankBranch','Branch')}${inp('upiId','UPI ID')}<label>CA India logo on invoices, receipts & statements<select name="invoiceLogo">${opts([['Yes','Show'],['No','Do not show']],S.invoiceLogo||'Yes')}</select></label>${inp('gpayNo','G-Pay / PhonePe mobile no.','98XXXXXXXX','inputmode="numeric" maxlength="10"')}
       ${inp('signatoryName','Signatory name','CA …')}${inp('signatoryDesignation','Designation','Partner / Proprietor')}${inp('signatoryMembership','ICAI membership no.')}
-      <label>Letterhead on certificates<select name="certLetterhead">${opts([['preprinted','Pre-printed paper – leave header/footer blank'],['print','Print the letterhead on the certificate']],S.certLetterhead||'preprinted')}</select></label>${inp('certMarginTop','Top margin on pre-printed paper (cm)','4.5','type="number" step="0.1" min="0"')}${inp('certMarginBottom','Bottom margin on pre-printed paper (cm)','3','type="number" step="0.1" min="0"')}
+      <label>Letterhead on certificates<select name="certLetterhead">${opts([['preprinted','Pre-printed paper – leave header/footer blank'],['print','Print the letterhead on the certificate']],S.certLetterhead||'preprinted')}</select></label>${inp('certQualifications','Qualifications line on the letterhead (type - to hide)','B.Com, M.Com, ACA')}${inp('certMarginTop','Top margin on pre-printed paper (cm)','4.5','type="number" step="0.1" min="0"')}${inp('certMarginBottom','Bottom margin on pre-printed paper (cm)','3','type="number" step="0.1" min="0"')}
       <label class="s2">Signature image <span style="font-weight:400">– a scanned/cropped signature shown above the signatory name on invoices, receipts, statements &amp; credit notes</span>
        <div class="bar" style="margin-top:4px"><input type="file" id="sigFile" accept="image/*"><button type="button" class="btn sm" id="sigClear">Remove</button></div>
        <div style="margin-top:6px" id="sigPrevW">${S.signatureImg?`<img id="sigPrev" src="${esc(S.signatureImg)}" style="height:48px;border:1px solid var(--bd);padding:4px;background:#fff;display:block">`:`<span id="sigPrev" class="sm mut">No signature image uploaded — invoice will leave blank space to sign by hand</span>`}</div>
@@ -1935,10 +1935,10 @@ function certParseFields(text){
 function certFieldHtml(f,v){
   const lbl=esc(f.label.replace(/\s*\(optional\)/i,''))+(f.optional?' <span class="mut sm">(optional)</span>':' *');
   if(f.type==='grid'){
-    const cols=(f.dynCols&&v&&Array.isArray(v.cols)&&v.cols.length?v.cols:f.cols)||[];
+    const cols=(v&&!Array.isArray(v)&&Array.isArray(v.cols)&&v.cols.length?v.cols:f.cols)||[];
     const rows=(Array.isArray(v)?v:(v&&v.rows)||[]).length?(Array.isArray(v)?v:v.rows):(f.seedRows&&f.seedRows.length?f.seedRows.map(t=>cols.map((c,i)=>i===0?t:'')):(f.def?f.def.split(/\r?\n/).filter(Boolean).map(()=>cols.map(()=>'')):[cols.map(()=>'')]));
     if(f.dynCols)return `<div class="s2"><label>${lbl}</label><div class="note sm">You can rename the year headings, add or remove year columns, and add or remove rows. Rows left completely blank are not printed.</div><div class="tw"><table class="t cgTable" data-dyn="1" data-key="${esc(f.key)}" data-cols='${esc(JSON.stringify(cols))}'><thead>${certDynHead(cols)}</thead><tbody>${rows.map(r=>certGridRowHtml(cols,r)).join('')}</tbody></table></div><button type="button" class="btn sm" data-cgadd="${esc(f.key)}">+ Add row</button> <button type="button" class="btn sm" data-cgcadd="${esc(f.key)}">+ Add year / column</button></div>`;
-    return `<div class="s2"><label>${lbl}</label><div class="tw"><table class="t cgTable" data-key="${esc(f.key)}" data-cols='${esc(JSON.stringify(cols))}'><thead><tr>${cols.map(c=>`<th>${esc(c.label)}</th>`).join('')}<th></th></tr></thead><tbody>${rows.map(r=>certGridRowHtml(cols,r)).join('')}</tbody></table></div><button type="button" class="btn sm" data-cgadd="${esc(f.key)}">+ Add row</button></div>`;
+    return `<div class="s2"><label>${lbl}</label><div class="note sm">You can rename the column headings, add or remove columns, and add or remove rows. Amount columns are totalled automatically.</div><div class="tw"><table class="t cgTable" data-dyn="2" data-key="${esc(f.key)}" data-cols='${esc(JSON.stringify(cols))}'><thead>${certDynHead(cols,false)}</thead><tbody>${rows.map(r=>certGridRowHtml(cols,r)).join('')}</tbody></table></div><button type="button" class="btn sm" data-cgadd="${esc(f.key)}">+ Add row</button> <button type="button" class="btn sm" data-cgcadd="${esc(f.key)}" data-ct="text">+ Add text column</button> <button type="button" class="btn sm" data-cgcadd="${esc(f.key)}" data-ct="amount">+ Add amount column</button></div>`;
   }
   if(f.type==='comp'){
     const c=(v&&typeof v==='object'&&!Array.isArray(v))?v:{},on=c.on===true||c.on==='true'||c.on==='1',st=c.st==='demand'?'demand':'nil',mode=c.mode==='table'||c.mode==='sentence'?c.mode:'auto';
@@ -1984,18 +1984,19 @@ function certGridRowHtml(cols,row){
     return `<td><input value="${val}" ${c.numeric?'inputmode="decimal"':''}></td>`;
   }).join('')}<td><button type="button" class="btn sm dan" data-cgdel>✕</button></td></tr>`;
 }
-function certDynHead(cols){return '<tr>'+cols.map((c,i)=>i===0?`<th>${esc(c.label)}</th>`:`<th style="min-width:130px"><div style="display:flex;gap:2px"><input class="cgh" value="${esc(c.label)}" style="width:100%;font-weight:600"><button type="button" class="btn sm dan" data-cgcdel="${i}" title="Remove this column">✕</button></div></th>`).join('')+'<th></th></tr>'}
-function certDynState(t){const cols=JSON.parse(t.dataset.cols);$$('thead .cgh',t).forEach((inp,k)=>{if(cols[k+1])cols[k+1].label=inp.value.trim()||'-'});
+function certDynHead(cols,lockFirst){if(lockFirst===undefined)lockFirst=true;return '<tr>'+cols.map((c,i)=>(c.serial||(lockFirst&&i===0))?`<th>${esc(c.label)}</th>`:`<th style="min-width:130px"><div style="display:flex;gap:2px"><input class="cgh" data-ci="${i}" value="${esc(c.label)}" style="width:100%;font-weight:600" title="${c.numeric?'Amount column – totalled':'Text column'}"><button type="button" class="btn sm dan" data-cgcdel="${i}" title="Remove this column">✕</button></div></th>`).join('')+'<th></th></tr>'}
+function certDynState(t){const cols=JSON.parse(t.dataset.cols);$$('thead .cgh',t).forEach(inp=>{const k=+inp.dataset.ci;if(cols[k])cols[k].label=inp.value.trim()||'-'});
   const rows=$$('tbody tr',t).map(tr=>[...tr.querySelectorAll('td')].slice(0,cols.length).map(td=>(td.querySelector('select,input')||{}).value||''));return{cols,rows}}
-function certDynDraw(t,st){t.dataset.cols=JSON.stringify(st.cols);t.querySelector('thead').innerHTML=certDynHead(st.cols);t.querySelector('tbody').innerHTML=st.rows.map(r=>certGridRowHtml(st.cols,r)).join('');certWireRow(t);certWireHead(t);certRenumberGrid(t)}
-function certWireHead(t){$$('[data-cgcdel]',t).forEach(b=>b.onclick=()=>{const st=certDynState(t);if(st.cols.length<=2){toast('Keep at least one column',true);return}
+function certDynDraw(t,st){t.dataset.cols=JSON.stringify(st.cols);t.querySelector('thead').innerHTML=certDynHead(st.cols,t.dataset.dyn==='1');t.querySelector('tbody').innerHTML=st.rows.map(r=>certGridRowHtml(st.cols,r)).join('');certWireRow(t);certWireHead(t);certRenumberGrid(t)}
+function certWireHead(t){$$('[data-cgcdel]',t).forEach(b=>b.onclick=()=>{const st=certDynState(t);if(st.cols.filter(c=>!c.serial).length<=(t.dataset.dyn==='1'?2:1)){toast('Keep at least one column',true);return}
   const k=+b.dataset.cgcdel;st.cols.splice(k,1);st.rows=st.rows.map(r=>{r=r.slice();r.splice(k,1);return r});certDynDraw(t,st)})}
 function certNextYearLabel(l){const m=String(l||'').match(/^(.*?)(\d{4})-(\d{2})(.*)$/);if(!m)return '';const y=+m[2]+1;return m[1]+y+'-'+String((+m[3]+1)%100).padStart(2,'0')+m[4]}
 function certWireGrids(root){
   certWireComps(root);
   $$('.cgTable[data-dyn]',root).forEach(t=>certWireHead(t));
   $$('[data-cgcadd]',root).forEach(b=>b.onclick=()=>{const t=root.querySelector(`.cgTable[data-key="${b.dataset.cgcadd}"]`);const st=certDynState(t);const last=st.cols[st.cols.length-1];
-    st.cols.push(Object.assign({},last,{label:certNextYearLabel(last.label)||'New column'}));st.rows=st.rows.map(r=>r.concat(['']));certDynDraw(t,st);const hs=t.querySelectorAll('.cgh');if(hs.length)hs[hs.length-1].focus()});
+    if(b.dataset.ct)st.cols.push(b.dataset.ct==='amount'?{label:'New amount column (Rs.)',numeric:true,key:'',options:[],auto:false,serial:false}:{label:'New column',numeric:false,key:'',options:[],auto:false,serial:false});
+    else st.cols.push(Object.assign({},last,{label:certNextYearLabel(last.label)||'New column'}));st.rows=st.rows.map(r=>r.concat(['']));certDynDraw(t,st);const hs=t.querySelectorAll('.cgh');if(hs.length)hs[hs.length-1].focus()});
   $$('.cgTable',root).forEach(t=>certRenumberGrid(t));
   $$('[data-cgadd]',root).forEach(b=>b.onclick=()=>{
     const t=root.querySelector(`.cgTable[data-key="${b.dataset.cgadd}"]`);
@@ -2074,7 +2075,11 @@ function certBuildDocx(f){
   else{
     sect=`<w:sectPr><w:headerReference w:type="default" r:id="rId10"/><w:footerReference w:type="default" r:id="rId11"/><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="2494" w:right="1077" w:bottom="1531" w:left="1077" w:header="567" w:footer="510" w:gutter="0"/></w:sectPr>`;
     hdrX=CERT_HDR_T.replace('PATEL PARTH D &amp; ASSOCIATES',X(o.firm));
+    { const q=o.qual===undefined?'B.Com, M.Com, ACA':String(o.qual||'');
+      if(q&&q!=='-')hdrX=hdrX.replace('<w:t>CHARTERED ACCOUNTANTS</w:t></w:r></w:p>','<w:t>CHARTERED ACCOUNTANTS</w:t></w:r></w:p><w:p><w:pPr><w:spacing w:before="20" w:after="0" w:line="240" w:lineRule="auto"/><w:ind w:left="290"/></w:pPr><w:r><w:rPr><w:b/><w:color w:val="14305A"/><w:sz w:val="16"/></w:rPr><w:t>'+X(q)+'</w:t></w:r></w:p>') }
     ftrX=CERT_FTR_T.replace('201, Sai Vaibhav Apartment, Behind Dhada Hospital, Raj Nagar, Tembhode Road, Palghar – 401404',X(o.addr)).replace('Tel: 8412897267 / 7020891800  |  E-mail: patelparthdandassociates@gmail.com  |  FRN: 160888W',X(o.foot));
+    { const rp='<w:rPr><w:b/><w:color w:val="14305A"/><w:sz w:val="16"/></w:rPr>',fl=c=>`<w:r>${rp}<w:fldChar w:fldCharType="begin"/></w:r><w:r>${rp}<w:instrText xml:space="preserve"> ${c} </w:instrText></w:r><w:r>${rp}<w:fldChar w:fldCharType="separate"/></w:r><w:r>${rp}<w:t>1</w:t></w:r><w:r>${rp}<w:fldChar w:fldCharType="end"/></w:r>`;
+      ftrX=ftrX.replace('</w:ftr>',`<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="240" w:lineRule="auto"/><w:jc w:val="center"/></w:pPr><w:r>${rp}<w:t xml:space="preserve">Page </w:t></w:r>${fl('PAGE')}<w:r>${rp}<w:t xml:space="preserve"> of </w:t></w:r>${fl('NUMPAGES')}</w:p></w:ftr>`) }
   }
   const docX=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document ${NS}><w:body>${body}${sect}</w:body></w:document>`;
   const font=X(o.font||'Bookman Old Style');
