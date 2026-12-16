@@ -369,7 +369,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
    PASTE YOUR APPS SCRIPT WEB APP URL BETWEEN THE QUOTES (it ends with /exec)
    ================================================================================= */
 const DEFAULT_FIRM='Patel Parth D & Associates';
-const UI_VERSION='10.11';
+const UI_VERSION='10.13';
 const WEB_APP_URL='https://script.google.com/macros/s/AKfycbywXUukgpnngf8Gj1D-2T2A2J-7qSz76Ep3a1Da5h-Ca3mJ2SwyTVjL1f9Vn1UnHLjdHg/exec';
 
 /* ---------------- constants ---------------- */
@@ -1927,8 +1927,9 @@ function certParseFields(text){
     if(g){const parts=g[1].split(';');parts.filter(x=>/^\s*@/.test(x)).forEach(x=>{const m2=x.trim().match(/^@(\w+)=(.*)$/);if(!m2)return;const k=m2[1].toLowerCase();if(k==='total')totalLabel=m2[2].trim();if(k==='dyn')dynCols=m2[2].trim()!=='0';if(k==='rows')seedRows=m2[2].split('~').map(z=>z.trim()).filter(Boolean)});
       cols=certParseGridCols(parts.filter(x=>!/^\s*@/.test(x)).join(';'));type='grid'}
     const m=type.match(/^(calc|fxcalc):(.*)$/i);if(m){expr=m[2].toUpperCase().replace(/\s/g,'');type=m[1]}
+    let options=null;const ch=type.match(/^choice:(.*)$/i);if(ch){options=ch[1].split('/').map(z=>z.trim()).filter(Boolean);type='choice'}
     type=type.toLowerCase();const def=String(p[3]||'').replace(/\\n/g,'\n');
-    return{key,label,type,expr,def,cols,totalLabel,dynCols,seedRows,optional:/\(optional\)/i.test(label)};
+    return{key,label,type,expr,def,cols,totalLabel,dynCols,seedRows,options,optional:/\(optional\)/i.test(label)};
   });
 }
 function certFieldHtml(f,v){
@@ -1939,13 +1940,41 @@ function certFieldHtml(f,v){
     if(f.dynCols)return `<div class="s2"><label>${lbl}</label><div class="note sm">You can rename the year headings, add or remove year columns, and add or remove rows. Rows left completely blank are not printed.</div><div class="tw"><table class="t cgTable" data-dyn="1" data-key="${esc(f.key)}" data-cols='${esc(JSON.stringify(cols))}'><thead>${certDynHead(cols)}</thead><tbody>${rows.map(r=>certGridRowHtml(cols,r)).join('')}</tbody></table></div><button type="button" class="btn sm" data-cgadd="${esc(f.key)}">+ Add row</button> <button type="button" class="btn sm" data-cgcadd="${esc(f.key)}">+ Add year / column</button></div>`;
     return `<div class="s2"><label>${lbl}</label><div class="tw"><table class="t cgTable" data-key="${esc(f.key)}" data-cols='${esc(JSON.stringify(cols))}'><thead><tr>${cols.map(c=>`<th>${esc(c.label)}</th>`).join('')}<th></th></tr></thead><tbody>${rows.map(r=>certGridRowHtml(cols,r)).join('')}</tbody></table></div><button type="button" class="btn sm" data-cgadd="${esc(f.key)}">+ Add row</button></div>`;
   }
+  if(f.type==='comp'){
+    const c=(v&&typeof v==='object'&&!Array.isArray(v))?v:{},on=c.on===true||c.on==='true'||c.on==='1',st=c.st==='demand'?'demand':'nil',mode=c.mode==='table'||c.mode==='sentence'?c.mode:'auto';
+    const rows=Array.isArray(c.rows)&&c.rows.length?c.rows:[['','','','']],nm=esc(f.label.replace(/\s*\(optional\)/i,''));
+    return `<div class="s2 cgComp" data-key="${esc(f.key)}" style="border:1px solid var(--line);border-radius:8px;padding:8px 10px">
+      <label class="chk"><input type="checkbox" class="ccOn" ${on?'checked':''}> <b>Include ${nm}</b>${f.def?` <span class="mut sm">– ${esc(f.def)}</span>`:''}</label>
+      <div class="ccBody" style="${on?'':'display:none;'}margin-top:8px">
+        <label>Position as on the date<select class="ccSt"><option value="nil" ${st==='nil'?'selected':''}>Nil – nothing outstanding</option><option value="demand" ${st==='demand'?'selected':''}>Demand / amount outstanding</option></select></label>
+        <div class="ccDem" style="${on&&st==='demand'?'':'display:none;'}margin-top:8px">
+          <div class="tw"><table class="t ccT"><thead><tr><th>Period / Assessment Year</th><th>Nature / Section</th><th>Amount (Rs.)</th><th>Status / Remarks</th><th></th></tr></thead><tbody>${rows.map(r=>certCompRowHtml(r)).join('')}</tbody></table></div>
+          <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:6px"><button type="button" class="btn sm ccAdd">+ Add row</button>
+          <label style="display:flex;gap:6px;align-items:center">Show as <select class="ccMode"><option value="auto" ${mode==='auto'?'selected':''}>Automatic (sentence for one, table for several)</option><option value="table" ${mode==='table'?'selected':''}>Always a table</option><option value="sentence" ${mode==='sentence'?'selected':''}>Always a sentence</option></select></label></div>
+        </div></div></div>`;
+  }
   if(f.type==='calc'||f.type==='fxcalc')return `<div class="s2 sm mut">${lbl.replace(' *','')} — calculated automatically from the figures above.</div>`;
   if(f.type==='textarea')return `<label class="s2">${lbl}<textarea name="f_${f.key}" rows="3">${esc(v!==undefined?v:f.def)}</textarea></label>`;
+  if(f.type==='choice')return `<label>${lbl}<select name="f_${f.key}">${opts(f.options||[],v!==undefined&&v!==''?v:(f.def||(f.options||[])[0]||''))}</select></label>`;
   if(f.type==='date')return `<label>${lbl}<input type="date" name="f_${f.key}" value="${esc(v!==undefined?v:'')}"></label>`;
   if(f.type==='amount'||f.type==='number')return `<label>${lbl}<input name="f_${f.key}" inputmode="decimal" value="${esc(v!==undefined?v:f.def)}"></label>`;
   if(f.type==='masked')return `<label>${lbl}<input name="f_${f.key}" value="${esc(v!==undefined?v:'')}" placeholder="Only the last 4 digits are kept"></label>`;
   return `<label>${lbl}<input name="f_${f.key}" value="${esc(v!==undefined?v:f.def)}"></label>`;
 }
+function certCompRowHtml(r){r=r||['','','',''];return `<tr>${[0,1,2,3].map(i=>`<td><input value="${esc(r[i]===undefined||r[i]===null?'':r[i])}" ${i===2?'inputmode="decimal"':''}></td>`).join('')}<td><button type="button" class="btn sm dan" data-ccdel>✕</button></td></tr>`}
+function certWireComps(root){
+  $$('.cgComp',root).forEach(b=>{
+    if(b.dataset.wired)return;b.dataset.wired='1';
+    const on=b.querySelector('.ccOn'),sel=b.querySelector('.ccSt'),body=b.querySelector('.ccBody'),dem=b.querySelector('.ccDem'),tb=b.querySelector('.ccT tbody');
+    const sync=()=>{body.style.display=on.checked?'':'none';dem.style.display=on.checked&&sel.value==='demand'?'':'none'};
+    const wire=()=>$$('[data-ccdel]',tb).forEach(x=>{if(x.dataset.w)return;x.dataset.w='1';x.onclick=()=>{x.closest('tr').remove();if(!tb.children.length)tb.insertAdjacentHTML('beforeend',certCompRowHtml());wire()}});
+    on.onchange=sync;sel.onchange=sync;
+    b.querySelector('.ccAdd').onclick=()=>{tb.insertAdjacentHTML('beforeend',certCompRowHtml());wire()};
+    wire();
+  });
+}
+function certReadComp(b){return {on:b.querySelector('.ccOn').checked,st:b.querySelector('.ccSt').value,mode:b.querySelector('.ccMode').value,
+  rows:$$('.ccT tbody tr',b).map(tr=>[...tr.querySelectorAll('input')].map(i=>i.value)).filter(r=>r.some(x=>String(x).trim()!==''))}}
 function certGridRowHtml(cols,row){
   row=row||cols.map(()=>'');
   return `<tr>${cols.map((c,i)=>{
@@ -1963,6 +1992,7 @@ function certWireHead(t){$$('[data-cgcdel]',t).forEach(b=>b.onclick=()=>{const s
   const k=+b.dataset.cgcdel;st.cols.splice(k,1);st.rows=st.rows.map(r=>{r=r.slice();r.splice(k,1);return r});certDynDraw(t,st)})}
 function certNextYearLabel(l){const m=String(l||'').match(/^(.*?)(\d{4})-(\d{2})(.*)$/);if(!m)return '';const y=+m[2]+1;return m[1]+y+'-'+String((+m[3]+1)%100).padStart(2,'0')+m[4]}
 function certWireGrids(root){
+  certWireComps(root);
   $$('.cgTable[data-dyn]',root).forEach(t=>certWireHead(t));
   $$('[data-cgcadd]',root).forEach(b=>b.onclick=()=>{const t=root.querySelector(`.cgTable[data-key="${b.dataset.cgcadd}"]`);const st=certDynState(t);const last=st.cols[st.cols.length-1];
     st.cols.push(Object.assign({},last,{label:certNextYearLabel(last.label)||'New column'}));st.rows=st.rows.map(r=>r.concat(['']));certDynDraw(t,st);const hs=t.querySelectorAll('.cgh');if(hs.length)hs[hs.length-1].focus()});
@@ -1992,6 +2022,7 @@ function certCollectValues(form){
   const o=formData(form),values={};
   Object.keys(o).forEach(k=>{if(k.indexOf('f_')===0){values[k.slice(2)]=o[k];delete o[k]}});
   $$('.cgTable',form).forEach(t=>{values[t.dataset.key]=certReadGrid(t)});
+  $$('.cgComp',form).forEach(b=>{values[b.dataset.key]=certReadComp(b)});
   return {top:o,values};
 }
 let CRF={q:'',status:'',type:''};
