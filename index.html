@@ -369,7 +369,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
    PASTE YOUR APPS SCRIPT WEB APP URL BETWEEN THE QUOTES (it ends with /exec)
    ================================================================================= */
 const DEFAULT_FIRM='Patel Parth D & Associates';
-const UI_VERSION='10.21';
+const UI_VERSION='10.24';
 const WEB_APP_URL='https://script.google.com/macros/s/AKfycbywXUukgpnngf8Gj1D-2T2A2J-7qSz76Ep3a1Da5h-Ca3mJ2SwyTVjL1f9Vn1UnHLjdHg/exec';
 
 /* ---------------- constants ---------------- */
@@ -1937,6 +1937,11 @@ function certFieldHtml(f,v){
   if(f.type==='grid'){
     const cols=(v&&!Array.isArray(v)&&Array.isArray(v.cols)&&v.cols.length?v.cols:f.cols)||[];
     const rows=(Array.isArray(v)?v:(v&&v.rows)||[]).length?(Array.isArray(v)?v:v.rows):(f.seedRows&&f.seedRows.length?f.seedRows.map(t=>cols.map((c,i)=>i===0?t:'')):(f.def?f.def.split(/\r?\n/).filter(Boolean).map(()=>cols.map(()=>'')):[cols.map(()=>'')]));
+    if(f.key==='TO_TABLE'){
+      const hasSaved=(Array.isArray(v)?v:(v&&v.rows)||[]).length>0;
+      const yr=hasSaved?rows:certYearLabels(3).map(l=>[l,'']);
+      return `<div class="s2"><label>${lbl}</label><div class="note sm">Choose the number of years above and the rows are set for you (latest year last). You can also add an older year or remove a year here. The wording and the average follow the years you enter.</div><div class="tw"><table class="t cgTable" data-key="${esc(f.key)}" data-cols='${esc(JSON.stringify(cols))}'><thead><tr>${cols.map(c=>`<th>${esc(c.label)}</th>`).join('')}<th></th></tr></thead><tbody>${yr.map(r=>certGridRowHtml(cols,r)).join('')}</tbody></table></div><button type="button" class="btn sm" data-cgyadd="${esc(f.key)}">+ Add an earlier year</button></div>`;
+    }
     if(f.dynCols)return `<div class="s2"><label>${lbl}</label><div class="note sm">You can rename the year headings, add or remove year columns, and add or remove rows. Rows left completely blank are not printed.</div><div class="tw"><table class="t cgTable" data-dyn="1" data-key="${esc(f.key)}" data-cols='${esc(JSON.stringify(cols))}'><thead>${certDynHead(cols)}</thead><tbody>${rows.map(r=>certGridRowHtml(cols,r)).join('')}</tbody></table></div><button type="button" class="btn sm" data-cgadd="${esc(f.key)}">+ Add row</button> <button type="button" class="btn sm" data-cgcadd="${esc(f.key)}">+ Add year / column</button></div>`;
     return `<div class="s2"><label>${lbl}</label><div class="note sm">You can rename the column headings, add or remove columns, and add or remove rows. Amount columns are totalled automatically.</div><div class="tw"><table class="t cgTable" data-dyn="2" data-key="${esc(f.key)}" data-cols='${esc(JSON.stringify(cols))}'><thead>${certDynHead(cols,false)}</thead><tbody>${rows.map(r=>certGridRowHtml(cols,r)).join('')}</tbody></table></div><button type="button" class="btn sm" data-cgadd="${esc(f.key)}">+ Add row</button> <button type="button" class="btn sm" data-cgcadd="${esc(f.key)}" data-ct="text">+ Add text column</button> <button type="button" class="btn sm" data-cgcadd="${esc(f.key)}" data-ct="amount">+ Add amount column</button></div>`;
   }
@@ -1991,8 +1996,19 @@ function certDynDraw(t,st){t.dataset.cols=JSON.stringify(st.cols);t.querySelecto
 function certWireHead(t){$$('[data-cgcdel]',t).forEach(b=>b.onclick=()=>{const st=certDynState(t);if(st.cols.filter(c=>!c.serial).length<=(t.dataset.dyn==='1'?2:1)){toast('Keep at least one column',true);return}
   const k=+b.dataset.cgcdel;st.cols.splice(k,1);st.rows=st.rows.map(r=>{r=r.slice();r.splice(k,1);return r});certDynDraw(t,st)})}
 function certNextYearLabel(l){const m=String(l||'').match(/^(.*?)(\d{4})-(\d{2})(.*)$/);if(!m)return '';const y=+m[2]+1;return m[1]+y+'-'+String((+m[3]+1)%100).padStart(2,'0')+m[4]}
+function certYearLabels(n){const d=new Date(),y=d.getMonth()>=3?d.getFullYear()-1:d.getFullYear()-2,o=[];for(let i=n-1;i>=0;i--){const a=y-i;o.push(a+'-'+String((a+1)%100).padStart(2,'0'))}return o}
+function certPrevYearLabel(l){const m=String(l||'').match(/^(.*?)(\d{4})-(\d{2})(.*)$/);if(!m)return '';const y=+m[2]-1;return m[1]+y+'-'+String((+m[3]+99)%100).padStart(2,'0')+m[4]}
+function certYearRows(t){const cols=JSON.parse(t.dataset.cols);return $$('tbody tr',t).map(tr=>[...tr.querySelectorAll('td')].slice(0,cols.length).map(td=>(td.querySelector('select,input')||{}).value||''))}
+function certYearDraw(t,rows){const cols=JSON.parse(t.dataset.cols);t.querySelector('tbody').innerHTML=rows.map(r=>certGridRowHtml(cols,r)).join('');certWireRow(t);certSyncYears()}
+function certSetYears(n){const t=document.querySelector('.cgTable[data-key="TO_TABLE"]');if(!t||!(n>=1))return;let rows=certYearRows(t);
+  if(rows.length>n)rows=rows.slice(rows.length-n);
+  while(rows.length<n){const top=rows.length?certPrevYearLabel(rows[0][0]):certYearLabels(1)[0];rows.unshift([top,''])}
+  certYearDraw(t,rows)}
+function certSyncYears(){const t=document.querySelector('.cgTable[data-key="TO_TABLE"]'),sel=document.querySelector('select[name="f_YEARS"]');if(!t||!sel)return;const n=$$('tbody tr',t).length;if(n>=1&&n<=5)sel.value=String(n)}
 function certWireGrids(root){
   certWireComps(root);
+  $$('select[name="f_YEARS"]',root).forEach(sel=>sel.onchange=()=>certSetYears(+sel.value));
+  $$('[data-cgyadd]',root).forEach(bt=>bt.onclick=()=>{const t=root.querySelector(`.cgTable[data-key="${bt.dataset.cgyadd}"]`);const rows=certYearRows(t);rows.unshift([rows.length?certPrevYearLabel(rows[0][0]):certYearLabels(1)[0],'']);certYearDraw(t,rows)});
   $$('.cgTable[data-dyn]',root).forEach(t=>certWireHead(t));
   $$('[data-cgcadd]',root).forEach(b=>b.onclick=()=>{const t=root.querySelector(`.cgTable[data-key="${b.dataset.cgcadd}"]`);const st=certDynState(t);const last=st.cols[st.cols.length-1];
     if(b.dataset.ct)st.cols.push(b.dataset.ct==='amount'?{label:'New amount column (Rs.)',numeric:true,key:'',options:[],auto:false,serial:false}:{label:'New column',numeric:false,key:'',options:[],auto:false,serial:false});
@@ -2007,7 +2023,7 @@ function certWireGrids(root){
   $$('.cgTable',root).forEach(t=>certWireRow(t));
 }
 function certWireRow(t){
-  $$('[data-cgdel]',t).forEach(b=>{if(b.dataset.wired)return;b.dataset.wired='1';b.onclick=()=>{b.closest('tr').remove();certRenumberGrid(t)}});
+  $$('[data-cgdel]',t).forEach(b=>{if(b.dataset.wired)return;b.dataset.wired='1';b.onclick=()=>{b.closest('tr').remove();certRenumberGrid(t);if(t.dataset.key==='TO_TABLE')certSyncYears()}});
 }
 function certRenumberGrid(t){$$('tbody tr',t).forEach((tr,i)=>{const c=tr.querySelector('.cgsr');if(c)c.textContent=String(i+1)});}
 function certReadGrid(t){
