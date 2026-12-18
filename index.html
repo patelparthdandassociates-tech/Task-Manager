@@ -369,7 +369,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
    PASTE YOUR APPS SCRIPT WEB APP URL BETWEEN THE QUOTES (it ends with /exec)
    ================================================================================= */
 const DEFAULT_FIRM='Patel Parth D & Associates';
-const UI_VERSION='10.24';
+const UI_VERSION='10.25';
 const WEB_APP_URL='https://script.google.com/macros/s/AKfycbywXUukgpnngf8Gj1D-2T2A2J-7qSz76Ep3a1Da5h-Ca3mJ2SwyTVjL1f9Vn1UnHLjdHg/exec';
 
 /* ---------------- constants ---------------- */
@@ -2035,11 +2035,21 @@ function certReadGrid(t){
   }).filter(r=>r.some((v,i)=>!cols[i].serial&&String(v).trim()!==''));
   return {cols,rows};
 }
+function certProcStd(body){const L=String(body||'').split(/\r?\n/),i=L.findIndex(l=>/following procedures:/i.test(l));if(i<0)return [];const o=[];for(let k=i+1;k<L.length;k++){const m=L[k].match(/^\{[^}]*\}\s*\([a-z]\)\s+(.*)$/);if(!m)break;o.push(m[1])}return o}
+function certProcHtml(fmt,saved){const std=certProcStd(fmt&&fmt.body);if(!std.length)return '';const on=!!String(saved||'').trim();
+  return `<div class="s2" id="procBox" style="border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin-top:8px"><label class="chk"><input type="checkbox" id="procOn" ${on?'checked':''}> <b>Change the procedures performed — for this certificate only</b></label>
+   <div id="procBody" style="${on?'':'display:none;'}margin-top:8px"><div class="note sm">One procedure per line; the letters (a), (b), (c)… are added automatically. Edit, delete or add lines. Words inside {{ }} are filled in automatically – leave them as they are. Write only what has actually been done.</div>
+   <textarea id="procTx" rows="7" style="width:100%">${esc(on?saved:std.join('\n'))}</textarea>
+   <button type="button" class="btn sm" id="procReset" style="margin-top:6px">Restore the standard procedures</button></div></div>`}
+function certProcWire(root,fmt){const on=$('#procOn',root);if(!on)return;const std=certProcStd(fmt&&fmt.body).join('\n');on.onchange=()=>{$('#procBody',root).style.display=on.checked?'':'none';if(on.checked&&!$('#procTx',root).value.trim())$('#procTx',root).value=std};
+  const rs=$('#procReset',root);if(rs)rs.onclick=()=>{$('#procTx',root).value=std}}
 function certCollectValues(form){
   const o=formData(form),values={};
+  const pcOn=form.querySelector('#procOn');
   Object.keys(o).forEach(k=>{if(k.indexOf('f_')===0){values[k.slice(2)]=o[k];delete o[k]}});
   $$('.cgTable',form).forEach(t=>{values[t.dataset.key]=certReadGrid(t)});
   $$('.cgComp',form).forEach(b=>{values[b.dataset.key]=certReadComp(b)});
+  if(pcOn)values.PROC_TEXT=pcOn.checked?(form.querySelector('#procTx').value||''):'';
   return {top:o,values};
 }
 let CRF={q:'',status:'',type:''};
@@ -2182,8 +2192,8 @@ function certNewModal(){
     const box=$('#cnFields',m);
     if(!fmt){box.innerHTML='';return}
     const fields=certParseFields(fmt.fields).filter(f=>f.type!=='calc'&&f.type!=='fxcalc'||true);
-    box.innerHTML=`<div class="s2" style="border-top:1px solid var(--line);margin-top:8px;padding-top:10px"><b>${esc(fmt.name)} — fields</b></div>`+fields.map(f=>certFieldHtml(f)).join('');
-    certWireGrids(box);
+    box.innerHTML=`<div class="s2" style="border-top:1px solid var(--line);margin-top:8px;padding-top:10px"><b>${esc(fmt.name)} — fields</b></div>`+fields.map(f=>certFieldHtml(f)).join('')+certProcHtml(fmt,'');
+    certWireGrids(box);certProcWire(box,fmt);
   };
   $('#cnSave',m).onclick=async()=>{
     const {top,values}=certCollectValues(m.querySelector('#cnf'));
@@ -2202,7 +2212,7 @@ async function certEditModal(id){
    <form class="f" id="cef" onsubmit="return false">
    <label>Client<input value="${esc(cName(r.clientId))}" disabled></label><label>Type / format<input value="${esc(r.typeName)} — ${esc(r.formatName)}" disabled></label>
    <label class="s2">Linked task <span class="mut sm">(completed automatically when the UDIN is entered)</span><select name="taskId">${certTaskOpts(r.clientId,r.taskId||'')}</select></label>
-   <div id="ceFields" style="display:contents">${fields.map(f=>certFieldHtml(f,fd.values[f.key])).join('')}</div>
+   <div id="ceFields" style="display:contents">${fields.map(f=>certFieldHtml(f,fd.values[f.key])).join('')}${certProcHtml(fmt,fd.values.PROC_TEXT)}</div>
    <label class="s2">Addressee *<textarea name="addressee" rows="2">${esc(r.addressee)}</textarea></label>
    <label class="s2">Purpose *<input name="purpose" value="${esc(r.purpose)}"></label>
    <label>Place of signing<input name="place" value="${esc(r.place||'')}"></label><label>Additional paragraph (optional)<input name="additionalPara" value="${esc(r.additionalPara||'')}"></label>
@@ -2211,6 +2221,7 @@ async function certEditModal(id){
    <label class="chk s2" style="background:#f4f7fb;border:1px solid var(--line,#d3d9e3);border-radius:8px;padding:8px 10px"><input type="checkbox" name="lhPrint" ${(r.letterhead||D.settings.certLetterhead)==='print'?'checked':''}> <span><b>Print the firm letterhead on this certificate</b> (logo, firm name, address) — for plain paper.<br><span class="mut sm">Leave unticked if you will print on your pre-printed letterhead paper (the top and bottom of the page are left blank).</span></span></label>
    </form>`,'<span class="grow"></span><button class="btn" data-x>Cancel</button><button class="btn pri" id="ceSave">Save changes</button>','wide');
   certWireGrids(m);
+  certProcWire(m,fmt);
   m.querySelector('#ceSave').onclick=async()=>{
     const {top,values}=certCollectValues(m.querySelector('#cef'));
     const res=await run('certUpdate',{id:r.id,taskId:top.taskId||'',addressee:top.addressee,purpose:top.purpose,place:top.place,additionalPara:top.additionalPara,partnerName:top.partnerName,membershipNo:top.membershipNo,signatoryName:top.signatoryName,signatoryDesignation:top.signatoryDesignation,letterhead:top.lhPrint?'print':'preprinted',values},null);
