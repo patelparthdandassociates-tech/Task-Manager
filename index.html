@@ -298,6 +298,44 @@ table.cap td,table.cap th{padding:7px 6px;font-size:12px}table.cap .we{backgroun
   #printArea{display:block!important}
   #printArea .doc{border:0;padding:14px 0 0;max-width:none}
 }
+
+/* ---------- v10.27 professional refinement layer (screens only – printed certificates keep Bookman Old Style) ---------- */
+:root{--ui:"Segoe UI","Inter",-apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,system-ui,sans-serif;--ring:0 0 0 3px rgba(14,124,134,.18);--bd:#d5dbe5}
+body{font-family:var(--ui);font-size:13.5px;line-height:1.5}
+.doc{font-family:"Bookman Old Style",Bookman,"URW Bookman","URW Bookman L",Georgia,serif}
+.top h2{font-size:17px;font-weight:600;letter-spacing:-.01em}
+.card .hd h3,.md .mh h3{font-weight:600;letter-spacing:-.005em}
+input,select,textarea{border-color:var(--bd);padding:8px 10px;transition:border-color .12s,box-shadow .12s}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--teal);box-shadow:var(--ring)}
+select{padding-right:8px}
+.btn{font-weight:600;font-size:13px;padding:8px 14px;border-color:var(--bd)}
+.btn.pri,.btn.teal{border-color:transparent}
+.btn.pri:hover{box-shadow:0 2px 8px rgba(11,37,69,.25)}
+.btn.sm{padding:5px 10px;font-size:12px}
+.md{border-radius:14px}.md .mh{padding:16px 22px}.md .mc{padding:20px 22px}.md .mf{padding:14px 22px;border-radius:0 0 14px 14px}
+.f{gap:14px 18px;align-items:end}
+.f label{font-size:12px;color:#475467;font-weight:600;gap:6px}
+.f label .mut,.f label .sm,.f label .hint,.f label small{font-weight:400;color:var(--muted);font-size:11.5px}
+.f label .hint{display:block}
+.f .s2>.btn,.s2>button.btn{margin-top:8px}
+#cnFields{display:contents}
+.note{border-radius:10px}
+table.t th{font-size:11px;letter-spacing:.06em;padding:11px 14px;color:#475467}
+table.t td{padding:12px 14px}
+table.t td .lnk{white-space:nowrap}
+table.t td .sm.mut{margin-top:1px}
+.pill{font-size:11px;padding:3px 10px;letter-spacing:.01em}
+.tw{border-radius:12px}
+.tabs button{padding:10px 14px;font-weight:600}
+.nav a{font-size:13.5px}
+.sect{letter-spacing:.08em}
+.empty{padding:40px 24px}
+.cgTable td input,.cgTable td select{width:100%}
+
+table.acc td.ac,table.acc th.ac{text-align:center;width:112px}
+table.acc tr.accg td{background:var(--soft);font-weight:700;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:#475467;padding:7px 14px}
+table.acc td input[type=checkbox]{width:16px;height:16px;accent-color:var(--navy);padding:0}
+table.acc td input:disabled{opacity:.45}
 </style>
 </head>
 <body>
@@ -369,7 +407,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
    PASTE YOUR APPS SCRIPT WEB APP URL BETWEEN THE QUOTES (it ends with /exec)
    ================================================================================= */
 const DEFAULT_FIRM='Patel Parth D & Associates';
-const UI_VERSION='10.25';
+const UI_VERSION='10.29';
 const WEB_APP_URL='https://script.google.com/macros/s/AKfycbywXUukgpnngf8Gj1D-2T2A2J-7qSz76Ep3a1Da5h-Ca3mJ2SwyTVjL1f9Vn1UnHLjdHg/exec';
 
 /* ---------------- constants ---------------- */
@@ -579,6 +617,7 @@ function apply(d){
   if(!d||!d.me)return;
   if(d.me.role==='consultant'){applyCons(d);$('#app').classList.add('hidden');renderPortal();if(D.me.mustChange&&!$('.mb'))pwdModal(true);return}
   if(d.partial&&D&&D.me&&D.me.id===d.me.id){const keep=D;D=Object.assign({},keep);Object.keys(d).forEach(k=>{if(k!=='partial')D[k]=d[k]})}else D=d;
+  if(D.perm)Object.keys(D.perm).forEach(k=>{PERM[k]=D.perm[k]});
   if(D.workTypes)WT_C=D.workTypes;U={};C={};IV={};
   D.users.forEach(x=>U[x.id]=x);D.clients.forEach(x=>C[x.id]=x);D.invoices.forEach(x=>IV[x.id]=x);
   lastSync=new Date();lsSet('pm_firm',D.settings.firmName||'');
@@ -1469,12 +1508,35 @@ VIEWS.users={
    <b>Accounts</b> — invoices, receipts, expense approvals and reimbursements, client master, fees on tasks; views all tasks.<br>
    <b>Staff / Article</b> — only tasks assigned to them or for their review; updates status, logs time, records expense claims. Cannot see fees or billing.<br>
    <b>Consultant (external)</b> — one login per consultant firm. Opens a separate consultant workspace showing only the work received through that consultant: status, documents, messages marked “Visible to consultant”, and their own bills. No access to any firm screen, other clients, the vault, fees master or internal notes.</div></div>`;
-   $('#unew').onclick=()=>userModal(null)},
+   $('#unew').onclick=()=>userModal(null);accessMatrixMount(el)},
   update(){
     $('#ub').innerHTML=D.users.slice().sort((a,b)=>a.name.localeCompare(b.name)).map(u=>`<tr class="click ${u.active===false?'dim':''}" data-id="${u.id}"><td><span class="lnk">${esc(u.name)}</span></td><td>${esc(u.username)}</td><td>${pill(ROLE_LABEL[u.role],u.role==='admin'?'p-purple':u.role==='manager'?'p-blue':u.role==='accounts'?'p-teal':u.role==='consultant'?'p-amber':'p-gray')}${u.role==='consultant'?`<div class="sm mut">${esc(cName(u.consultantId))}</div>`:''}</td><td>${esc(u.designation)}</td><td class="sm">${u.email?esc(u.email):'<span class="soon">no email – no daily summary</span>'}<br>${u.phone?esc(u.phone):'<span class="soon">no mobile – no WhatsApp</span>'}</td><td class="sm">${u.lastLogin?fDT(u.lastLogin):'Never'}${u.mustChange?'<br><span class="soon">Must set password</span>':''}</td><td>${u.active===false?pill('Inactive','p-red'):pill('Active','p-green')}</td></tr>`).join('');
     $$('#ub tr').forEach(r=>r.onclick=()=>userModal(r.dataset.id));
   }
 };
+
+/* ---------- access matrix (Users & roles) ---------- */
+const ACC_ROWS=[
+ ['Tasks',[['tasksAll','See all tasks (not only own)',1],['tasksEdit','Create, edit, assign, delete tasks'],['fees','See fees on tasks',1],['generator','Task generator & compliance calendar']]],
+ ['Clients',[['clientsEdit','Add / edit clients'],['clientDelete','Delete clients']]],
+ ['Expenses',[['expAll','See all expenses',1],['expApprove','Approve / reimburse expenses']]],
+ ['Billing',[['billView','View invoices, receipts, reports',1],['billEdit','Create invoices & receipts'],['invCancel','Cancel invoices'],['rcptDelete','Delete receipts'],['profit','Profitability reports',1]]],
+ ['Registers',[['udinView','View UDIN register',1],['udinEdit','Add / edit UDIN'],['dscEdit','DSC register – edit'],['noticesEdit','Notices & litigation – edit']]],
+ ['Compliance & leave',[['accView','Compliance grid – view',1],['accEdit','Compliance grid – edit'],['accApprove','Compliance grid – approve'],['leaveView','Leave & capacity – view',1],['leaveApprove','Approve leave']]],
+ ['Certificates',[['certView','View certificates',1],['certEdit','Create / edit draft certificates'],['certApprove','Finalise, add UDIN, regenerate'],['certMasters','Manage certificate types & formats']]],
+ ['Administration',[['audit','Audit trail',1],['users','Users & roles','L'],['settings','Firm settings','L']]]];
+const ACC_COLS=[['viewer','Admin (view-only)'],['manager','Manager'],['accounts','Accounts'],['staff','Staff / Article']];
+function accessMatrixMount(el){
+  if(!can('users')||!D.permStd)return;
+  const rows=ACC_ROWS.map(([g,L])=>`<tr class="accg"><td colspan="6">${g}</td></tr>`+L.map(([k,l,f])=>`<tr data-k="${k}"><td>${l}</td><td class="ac"><input type="checkbox" checked disabled title="Super Admin always has access"></td>${ACC_COLS.map(([r])=>{const dis=f==='L'||(r==='viewer'&&f!==1);return `<td class="ac"><input type="checkbox" data-r="${r}" ${(D.perm[k]||[]).includes(r)?'checked':''} ${dis?'disabled':''} ${dis&&r==='viewer'?'title="The view-only Admin role can only view"':''}></td>`}).join('')}</tr>`).join('')).join('');
+  el.insertAdjacentHTML('beforeend',`<div class="card" id="accCard" style="margin-top:14px"><div class="hd"><h3>Access matrix</h3><span class="grow"></span><button class="btn sm" id="accReset">Reset to standard</button> <button class="btn pri sm" id="accSave">Save access</button></div><div class="bd"><div class="note" style="margin:0 0 10px">Tick what each role may do. The Super Admin always has full access, and “Users &amp; roles” and “Firm settings” stay Super Admin only. The view-only Admin can only hold “view” rights. A change applies to everyone in that role the next time they open or refresh the portal. Consultants are not listed – they only use their own consultant workspace.</div>
+  <div class="tw"><table class="t acc"><thead><tr><th>Right</th><th class="ac">Super Admin</th>${ACC_COLS.map(c=>`<th class="ac">${c[1]}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div></div></div>`);
+  const card=$('#accCard');
+  const read=()=>{const m={};$$('tr[data-k]',card).forEach(tr=>{m[tr.dataset.k]=[...tr.querySelectorAll('input[data-r]')].filter(i=>i.checked).map(i=>i.dataset.r)});return m};
+  $('#accSave').onclick=async()=>{if(!await confirmBox('Save this access matrix? It changes what each role can do for all users in that role.','Save access'))return;await run('saveAccess',{matrix:read()},'Access matrix saved')};
+  $('#accReset').onclick=async()=>{if(!await confirmBox('Reset every role to the standard access?','Reset'))return;const m={};Object.keys(D.permStd).forEach(k=>{m[k]=D.permStd[k].filter(r=>PERM_STD_ROLES.includes(r))});await run('saveAccess',{matrix:m},'Access reset to standard')}
+}
+const PERM_STD_ROLES=['viewer','manager','accounts','staff'];
 function userModal(id,preset={}){
   const u=id?U[id]:null,v=u||Object.assign({name:'',username:'',role:'staff',designation:'',email:'',phone:'',active:true},preset);
   const m=modal(u?esc(u.name):'Add user',`<form class="f" id="uf" onsubmit="return false">
@@ -1518,6 +1580,7 @@ VIEWS.settings={
        <div class="bar" style="margin-top:4px"><input type="file" id="sigFile" accept="image/*"><button type="button" class="btn sm" id="sigClear">Remove</button></div>
        <div style="margin-top:6px" id="sigPrevW">${S.signatureImg?`<img id="sigPrev" src="${esc(S.signatureImg)}" style="height:48px;border:1px solid var(--bd);padding:4px;background:#fff;display:block">`:`<span id="sigPrev" class="sm mut">No signature image uploaded — invoice will leave blank space to sign by hand</span>`}</div>
        <input type="hidden" name="signatureImg" id="sigVal" value="${esc(S.signatureImg||'')}"></label></div></div></div></div></div>
+     <div class="card" style="margin-bottom:14px"><div class="hd"><h3>UDIN register – standard descriptions</h3></div><div class="bd"><div class="f"><label class="s2">Document descriptions offered as a pick-list when recording a UDIN (one per line; leave blank to use the standard list)<textarea name="udinDescList" rows="9" placeholder="${esc(UDIN_DESC_STD.join('\n'))}">${esc(S.udinDescList||'')}</textarea></label></div></div></div>
      <div class="card" style="margin-bottom:14px"><div class="hd"><h3>Automation & links</h3></div><div class="bd"><div class="f">
       <label>App link (your GitHub page) – used in emails<input name="appUrl" value="${esc(S.appUrl||'')}" placeholder="https://…github.io/Task-Manager/"></label>
       <label>Staff attendance app link<input name="attendanceUrl" value="${esc(S.attendanceUrl||'')}" placeholder="https://…"></label>
@@ -1626,6 +1689,8 @@ const scopeLbl=s=>s?wtDef(s).name.replace(' (review – no filing)',''):'';
 const scopePill=t=>t&&t.scope?' '+pill(scopeLbl(t.scope),wtDef(t.scope).udin?'p-amber':t.scope==='VERIFY'?'p-blue':'p-purple'):'';
 const feeScopes=()=>wtList().filter(w=>w.k).map(w=>['#'+w.k,w.name.replace(' (review – no filing)','')+' (any work)']);
 const inGrid=t=>{const g=String(t.genKey||'');if(!g.includes('|')||t.grid==='N')return false;return wtDef(t.scope).grid!==0&&wtDef(t.scope).grid!==false};
+const UDIN_DESC_STD=['Tax Audit Report u/s 44AB (Form 3CA/3CB-3CD)','Statutory Audit Report','Internal Audit Report','Stock Audit Report','GST Audit Report (GSTR-9C)','Transfer Pricing Report (Form 3CEB)','Net Worth Certificate','Turnover Certificate','Credit Facilities Certificate','Fixed Assets Certificate','Utilisation of Funds Certificate','Stock and Book Debts Certificate','Income Tax Return Certificate','No Dues Certificate','Statutory Dues Payment Certificate','Share Capital Certificate','GST Refund Certificate (Rule 89(2)(m))','Export Turnover and Forex Realisation Certificate','Form 15CB Certificate'];
+function udinDescList(){const t=String((S&&S.udinDescList)||'').split(/\r?\n/).map(x=>x.trim()).filter(String);return t.length?t:UDIN_DESC_STD}
 const UDIN_DOCS=['Statutory audit report','Tax audit report (Form 3CA/3CB-3CD)','Transfer pricing report','GST audit / reconciliation certificate','Certificate – net worth','Certificate – turnover','Certificate – Form 15CB','Certificate – other','Bank / stock audit report','Other attest function'];
 const LAWS=['Income-tax','GST','TDS / TCS','Companies Act / MCA','FEMA / RBI','Customs','Professional tax','Other'];
 const STAGES=['Notice received','Documents being collected','Reply filed','Hearing scheduled','Order passed','Rectification filed','Appeal – first appellate authority','Appeal – Tribunal','Appeal – High Court','Closed'];
@@ -1863,7 +1928,7 @@ function udinModal(id,pre={}){
   const m=modal(x?'UDIN '+esc(x.udin):'Record UDIN',`<form class="f" id="udf" onsubmit="return false">
    <label>UDIN (18 characters) *<input name="udin" value="${esc(v.udin)}" maxlength="18" style="text-transform:uppercase;font-family:monospace" ${dis}></label><label>Date generated *<input type="date" name="date" value="${esc(v.date)}" ${dis}></label>
    <label>Client<select name="clientId" id="udC" ${dis}>${opts([['','—'],...activeClients().map(c=>[c.id,c.name])],v.clientId)}</select></label><label>Linked task<select name="taskId" id="udT" ${dis}>${opts(tOpts(v.clientId),v.taskId)}</select></label>
-   <label>Document type<select name="docType" ${dis}>${opts(UDIN_DOCS,v.docType)}</select></label><label>Description<input name="description" value="${esc(v.description)}" ${dis}></label>
+   <label>Document type<select name="docType" ${dis}>${opts(UDIN_DOCS,v.docType)}</select></label><label>Description<input name="description" list="udDescL" value="${esc(v.description)}" ${dis} autocomplete="off" placeholder="Pick from the list or type – no client name"><datalist id="udDescL">${udinDescList().map(x=>`<option value="${esc(x)}">`).join('')}</datalist></label>
    <label>Signing member<input name="memberName" value="${esc(v.memberName)}" ${dis}></label><label>Membership no.<input name="membershipNo" value="${esc(v.membershipNo)}" ${dis}></label>
    ${x?`<label class="chk s2"><input type="checkbox" name="revoked" ${v.revoked?'checked':''} ${dis}> UDIN revoked on the ICAI portal</label>`:''}</form>`,
    `${x&&ed?'<button class="btn dan" id="udDel">Delete</button>':''}<span class="grow"></span><button class="btn" data-x>${ed?'Cancel':'Close'}</button>${ed?'<button class="btn pri" id="udSave">Save</button>':''}`);
@@ -2168,9 +2233,9 @@ function certNewModal(){
   const v={clientId:'',typeId:'',formatId:'',addressee:'',purpose:'',place:S.firmCity||'',additionalPara:'',partnerName:S.signatoryName||'',membershipNo:S.signatoryMembership||'',signatoryName:'',signatoryDesignation:''};
   const body=()=>`<form class="f" id="cnf" onsubmit="return false">
    <label>Client *<select name="clientId" id="cnCl">${opts([['','— Select —'],...activeClients().map(c=>[c.id,c.name])],v.clientId)}</select></label>
-   <label>Linked task <span class="mut sm">(completed automatically when the UDIN is entered)</span><select name="taskId" id="cnTask">${certTaskOpts('','')}</select></label>
    <label>Certificate type *<select id="cnType">${opts([['','— Select —'],...D.certTypes.filter(t=>t.active!==false).map(t=>[t.id,t.name])],v.typeId)}</select></label>
-   <label class="s2">Template format *<select id="cnFormat" name="formatId">${opts([['','— Select a type first —']],'')}</select></label>
+   <label>Template format *<select id="cnFormat" name="formatId">${opts([['','— Select a type first —']],'')}</select></label>
+   <label>Linked task <span class="hint">(completed automatically when the UDIN is entered)</span><select name="taskId" id="cnTask">${certTaskOpts('','')}</select></label>
    <div id="cnFields"></div>
    <label class="s2">Addressee * <span class="mut sm">(name the actual addressee — not "To whomsoever it may concern")</span><textarea name="addressee" rows="2">${esc(v.addressee)}</textarea></label>
    <label class="s2">Purpose *<input name="purpose" value="${esc(v.purpose)}"></label>
