@@ -369,7 +369,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
    PASTE YOUR APPS SCRIPT WEB APP URL BETWEEN THE QUOTES (it ends with /exec)
    ================================================================================= */
 const DEFAULT_FIRM='Patel Parth D & Associates';
-const UI_VERSION='10.17';
+const UI_VERSION='10.18';
 const WEB_APP_URL='https://script.google.com/macros/s/AKfycbywXUukgpnngf8Gj1D-2T2A2J-7qSz76Ep3a1Da5h-Ca3mJ2SwyTVjL1f9Vn1UnHLjdHg/exec';
 
 /* ---------------- constants ---------------- */
@@ -2862,6 +2862,16 @@ function consStmtDoc(){
    <tr><td colspan="4" style="text-align:right"><b>Closing balance</b></td><td style="text-align:right"><b>₹ ${bs(b)}</b></td></tr></tbody></table>
    <div class="small" style="margin-top:14px">Dr = payable by you. Please quote bill numbers with your payment. This is a computer-generated statement.</div></div>`;
 }
+function udinList(cid,from,to){return ((D.portal&&D.portal.udins)||[]).filter(u=>(!cid||u.clientId===cid)&&(!from||u.date>=from)&&(!to||u.date<=to)).sort((a,b)=>a.date<b.date?1:a.date>b.date?-1:0)}
+function udinDoc(cid,from,to){
+  const L=udinList(cid,from,to).slice().reverse(),cn=cid?((D.portal.clients||[]).find(c=>c.id===cid)||{}).name:'All clients',per=from||to?(from?fD(from):'beginning')+' to '+(to?fD(to):fD(today())):'All dates';
+  return `<div class="doc"><div class="dh">${firmBlock({gst:false})}<div class="dt"><div class="ttl">UDIN REGISTER</div><div class="small">as on ${fD(today())}</div></div></div>
+   <div class="box" style="margin:10px 0"><div class="small">Consultant</div><b>${esc(D.me.consultant)}</b><div class="small" style="margin-top:6px">Client: <b>${esc(cn||'')}</b> &nbsp;·&nbsp; UDIN date: <b>${esc(per)}</b></div></div>
+   <table><thead><tr><th style="width:30px">#</th><th style="width:90px">UDIN date</th><th>Client</th><th>Work / document</th><th style="width:185px">UDIN</th></tr></thead><tbody>
+   ${L.map((u,i)=>`<tr><td>${i+1}</td><td>${fD(u.date)}</td><td>${esc(u.client)}</td><td>${esc(u.work||u.docType||'')}${u.work&&u.docType?'<div class="small">'+esc(u.docType)+'</div>':''}</td><td><b>${esc(u.udin)}</b>${u.revoked?' <span class="small">(REVOKED)</span>':''}</td></tr>`).join('')||'<tr><td colspan="5">No UDIN in this selection.</td></tr>'}
+   </tbody></table>
+   <div class="small" style="margin-top:14px">Total UDINs: ${L.length}. UDIN can be verified on the ICAI UDIN portal (udin.icai.org). This is a computer-generated list.</div></div>`;
+}
 function consMsgModal(id){
   const w=((D.portal||{}).work||[]).find(x=>x.id===id);if(!w){toast('Not found',true);return}
   const m=modal(esc(w.client+' – '+w.title+(w.period?' ('+w.period+')':'')),`<div class="msgs" id="cmL">${(w.msgs||[]).map(x=>`<div class="msg ${x.mine?'me':''}"><div>${esc(x.text).replace(/\n/g,'<br>')}</div><div class="sm mut">${esc(x.mine?'You':x.name)} · ${fDT(x.at)}</div></div>`).join('')||'<div class="sm mut">No messages yet. Ask a question or give an instruction below – the person handling this work is notified by email.</div>'}</div>
@@ -2889,7 +2899,7 @@ async function renderPortal(){
   const row=(label,sub,attrs)=>`<div class="prow"><div style="flex:1"><b>${esc(label)}</b>${sub?`<div class="sm mut">${esc(sub)}</div>`:''}</div><label class="btn sm pri" style="cursor:pointer">Upload<input type="file" ${attrs} style="display:none"></label></div>`;
   const stc=s=>({'Not Started':'p-gray','In Progress':'p-blue','Pending from Client':'p-amber','Under Review':'p-purple','Completed':'p-green'}[s]||'p-gray');
   const stl=s=>s==='Pending from Client'?'Waiting for documents':s==='Not Started'?'Received – not started':s;
-  const tabs=sess?[['dash','🏠 Overview'],['clients','👥 My clients'],['new','➕ Add new work'],['work','📋 Work status'],['grid','📊 Compliance grid'],['docs','📎 Pending documents'],['bills','₹ Bills & statement']]
+  const tabs=sess?[['dash','🏠 Overview'],['clients','👥 My clients'],['new','➕ Add new work'],['work','📋 Work status'],['grid','📊 Compliance grid'],['udin','🔖 UDINs'],['docs','📎 Pending documents'],['bills','₹ Bills & statement']]
     :cons?[['new','➕ Add new work'],['work','📋 Work status'],['docs','📎 Pending documents'],['bills','₹ Pending bills']]:[];
   const cur=el.dataset.tab||(sess?'dash':'new');
   const W=info.work||[],openW=W.filter(w=>w.status!=='Completed');
@@ -2925,7 +2935,7 @@ async function renderPortal(){
     const cf=el.dataset.cf||'',ws=el.dataset.ws||(sess?'open':'all'),fees=sess&&info.feesPerTask;
     const list=W.filter(w=>(!cf||w.clientId===cf)&&(ws==='all'||(ws==='open')===(w.status!=='Completed')));
     body=(sess?`<div class="bar" style="margin:14px 0 8px"><select id="pwC">${opts([['','All clients'],...(info.clients||[]).map(c=>[c.id,c.name])],cf)}</select><select id="pwS">${opts([['open','Open work'],['done','Completed (last 12 months)'],['all','All']],ws)}</select><span class="grow"></span><span class="sm mut">${list.length} item(s)</span></div>`:'')+
-     (list.length?`<div class="tw" style="box-shadow:none"><table class="t"><thead><tr><th>Client</th><th>Work</th><th>Due</th><th>Status</th>${fees?'<th class="num">Fee (₹)</th>':''}<th>Bill</th>${sess?'<th></th>':''}</tr></thead><tbody>${list.map(w=>`<tr><td>${esc(w.client)}</td><td>${esc(w.title)}${w.scope?' '+pill(scopeLbl(w.scope),w.scope==='SIGNUDIN'?'p-amber':'p-purple'):''} <span class="mut sm">${esc(w.period)}</span>${(w.subs||[]).length?`<div class="sm" style="margin-top:3px">Includes: ${w.subs.map(x=>`<span style="white-space:nowrap">${x.done?'✓':'○'} ${esc(x.title)}${x.period?' – '+esc(x.period):''}${x.arn?' (ARN '+esc(x.arn)+')':''}${x.fee!=null&&info.feesPerTask?' · ₹'+amt(x.fee):''}</span>`).join(' · ')}</div>`:''}${w.pending?`<div class="sm soon">${w.pending} document(s) awaited</div>`:''}${w.arn?`<div class="sm mut">ARN / Ack. ${esc(w.arn)}</div>`:''}${sess&&w.incharge?`<div class="sm mut">Handled by ${esc(w.incharge)}</div>`:''}${(w.files||[]).length?`<div class="sm">${w.files.map(f=>`<span class="lnk" data-fd="${esc(w.id)}|${esc(f.id)}">📄 ${esc(f.name)}</span>`).join(' · ')}</div>`:''}</td><td class="${w.status!=='Completed'&&w.due&&days(w.due)<0?'over':''}">${w.due?fD(w.due):'—'}</td><td>${pill(stl(w.status),stc(w.status))}${w.completedOn?`<div class="sm mut">${fD(w.completedOn)}</div>`:''}</td>${fees?`<td class="num">${w.fee!=null?amt(w.fee):'—'}</td>`:''}<td class="sm">${esc(w.invoiceNo||'')}</td>${sess?`<td><button class="btn sm" data-msg="${esc(w.id)}" title="Messages">💬${(w.msgs||[]).length?' '+w.msgs.length:''}</button></td>`:''}</tr>`).join('')}</tbody></table></div>`:'<div class="empty">No work in this view.</div>');
+     (list.length?`<div class="tw" style="box-shadow:none"><table class="t"><thead><tr><th>Client</th><th>Work</th><th>Due</th><th>Status</th>${fees?'<th class="num">Fee (₹)</th>':''}<th>Bill</th>${sess?'<th></th>':''}</tr></thead><tbody>${list.map(w=>`<tr><td>${esc(w.client)}</td><td>${esc(w.title)}${w.scope?' '+pill(scopeLbl(w.scope),w.scope==='SIGNUDIN'?'p-amber':'p-purple'):''} <span class="mut sm">${esc(w.period)}</span>${(w.subs||[]).length?`<div class="sm" style="margin-top:3px">Includes: ${w.subs.map(x=>`<span style="white-space:nowrap">${x.done?'✓':'○'} ${esc(x.title)}${x.period?' – '+esc(x.period):''}${x.arn?' (ARN '+esc(x.arn)+')':''}${x.fee!=null&&info.feesPerTask?' · ₹'+amt(x.fee):''}</span>`).join(' · ')}</div>`:''}${w.pending?`<div class="sm soon">${w.pending} document(s) awaited</div>`:''}${w.arn?`<div class="sm mut">ARN / Ack. ${esc(w.arn)}</div>`:''}${(w.udins||[]).map(u=>`<div class="sm"><b>UDIN: ${esc(u.udin)}</b> <span class="mut">dated ${fD(u.date)}</span>${u.revoked?' '+pill('Revoked','p-red'):''}</div>`).join('')}${sess&&w.incharge?`<div class="sm mut">Handled by ${esc(w.incharge)}</div>`:''}${(w.files||[]).length?`<div class="sm">${w.files.map(f=>`<span class="lnk" data-fd="${esc(w.id)}|${esc(f.id)}">📄 ${esc(f.name)}</span>`).join(' · ')}</div>`:''}</td><td class="${w.status!=='Completed'&&w.due&&days(w.due)<0?'over':''}">${w.due?fD(w.due):'—'}</td><td>${pill(stl(w.status),stc(w.status))}${w.completedOn?`<div class="sm mut">${fD(w.completedOn)}</div>`:''}</td>${fees?`<td class="num">${w.fee!=null?amt(w.fee):'—'}</td>`:''}<td class="sm">${esc(w.invoiceNo||'')}</td>${sess?`<td><button class="btn sm" data-msg="${esc(w.id)}" title="Messages">💬${(w.msgs||[]).length?' '+w.msgs.length:''}</button></td>`:''}</tr>`).join('')}</tbody></table></div>`:'<div class="empty">No work in this view.</div>');
   }
   else if(cur==='grid'){
     const type=GRID_TYPES.find(x=>x.k===(el.dataset.gt||'GSTR3B'))||GRID_TYPES[1],ann=type.f==='A',fy=+(el.dataset.gfy||(ann?fyStart()-1:fyStart()));
@@ -2934,6 +2944,13 @@ async function renderPortal(){
      <div class="bar" style="margin:10px 0"><select id="pgFy">${opts([0,1,2,3].map(i=>fyStart()-i).map(y=>[y,ann?`Returns for FY ${fyLong(y)} (AY ${fyLong(y+1)})`:'FY '+fyLong(y)]),fy)}</select><span class="grow"></span><span class="sm mut">Click ✗ or ○ to send that work to us · click ✓ to see the ARN</span></div>
      ${rows.length?`<div class="card" style="padding:0;overflow:auto" id="pgWrap">${gridTableHtml(cols,rows)}</div>`:'<div class="empty">No returns tracked for your clients in this view yet. Send work using “Add new work” and choose the return and period.</div>'}
      <div class="sm mut" style="margin-top:10px;display:flex;gap:14px;flex-wrap:wrap">${GRID_LEGEND()}</div>`;
+  }
+  else if(cur==='udin'&&sess){
+    const uc=el.dataset.uc||'',uf=el.dataset.uf||'',ut=el.dataset.ut||'',UL=udinList(uc,uf,ut);
+    body=`<div class="bar" style="margin:14px 0 8px;flex-wrap:wrap"><select id="puC">${opts([['','All clients'],...(info.clients||[]).map(c=>[c.id,c.name])],uc)}</select>
+     <label class="sm" style="display:flex;align-items:center;gap:4px">From<input type="date" id="puF" value="${esc(uf)}"></label><label class="sm" style="display:flex;align-items:center;gap:4px">To<input type="date" id="puT" value="${esc(ut)}"></label>
+     <span class="grow"></span><span class="sm mut">${UL.length} UDIN(s)</span><button class="btn sm pri" id="puPdf" ${UL.length?'':'disabled'}>⬇ Download PDF</button></div>
+     ${UL.length?`<div class="tw" style="box-shadow:none"><table class="t"><thead><tr><th>Date</th><th>Client</th><th>Work / document</th><th>UDIN</th></tr></thead><tbody>${UL.map(u=>`<tr><td>${fD(u.date)}</td><td>${esc(u.client)}</td><td>${esc(u.work||u.docType||'—')}${u.work&&u.docType?`<div class="sm mut">${esc(u.docType)}</div>`:''}</td><td><b style="letter-spacing:.03em">${esc(u.udin)}</b>${u.revoked?' '+pill('Revoked','p-red'):''}</td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">No UDIN has been issued for your clients in this selection yet. A UDIN appears here once we complete the work and enter it.</div>'}`;
   }
   else if(cur==='docs')body=docsHtml;
   else if(sess){
@@ -2995,6 +3012,8 @@ async function renderPortal(){
   const wc=$('#pwC');if(wc)wc.onchange=()=>{el.dataset.cf=wc.value;renderPortal()};
   const wsl=$('#pwS');if(wsl)wsl.onchange=()=>{el.dataset.ws=wsl.value;renderPortal()};
   const soa=$('#pbSoa');if(soa)soa.onclick=()=>printDoc(consStmtDoc());
+  {const g=(id,k)=>{const x=$(id);if(x)x.onchange=()=>{el.dataset[k]=x.value;renderPortal()}};g('#puC','uc');g('#puF','uf');g('#puT','ut');
+   const pb=$('#puPdf');if(pb)pb.onclick=()=>printDoc(udinDoc(el.dataset.uc||'',el.dataset.uf||'',el.dataset.ut||''))}
   const rf=$('#pRf');if(rf)rf.onclick=()=>refresh();
   const pw=$('#pPw');if(pw)pw.onclick=()=>pwdModal(false);
   const po=$('#pOut');if(po)po.onclick=()=>signOut();
