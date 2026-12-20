@@ -257,6 +257,13 @@ table.cgrid th.cn{background:var(--soft);z-index:3}table.cgrid tfoot td{backgrou
 .gc{display:inline-flex;width:28px;height:26px;border-radius:6px;align-items:center;justify-content:center;font-size:14px;border:0;background:transparent;color:var(--muted);cursor:default;font-family:inherit}
 button.gc{cursor:pointer}button.gc:hover{outline:2px solid var(--teal)}
 .cvia{color:var(--amber);font-weight:600}
+.gpair{display:flex;gap:2px;justify-content:center}.gpair .gc{width:24px}
+table.cgrid .gl{text-align:left;font-size:11px;color:var(--muted);padding-left:8px;font-weight:600}
+table.cgrid tr.g2a td:not(.cn){border-bottom:0}
+.g2h{font-size:10px;font-weight:500;color:var(--muted)}
+table.cgrid td.gm{text-align:left;padding-left:12px}.gtx{font-size:12.5px;margin-left:8px}.gtx.ok{color:var(--green)}.gtx.od{color:var(--red);font-weight:600}.gtx.ip{color:var(--blue)}.gtx.nd{color:var(--muted)}
+.gsum{padding:10px 14px;border-bottom:1px solid var(--line);background:var(--soft)}
+.glay{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .gc.ok{background:var(--greenSoft);color:var(--green);font-weight:700}.gc.ip{background:var(--blueSoft);color:var(--blue)}.gc.od{background:var(--redSoft);color:var(--red);font-weight:700}.gc.nd{background:var(--graySoft);color:var(--gray)}
 .doc,.doc *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .doc::before{content:'';position:absolute;top:0;left:0;right:0;height:5px;background:linear-gradient(90deg,#0b2545 0 62%,#f58220 62% 81%,#2e9b47 81% 100%)}
@@ -562,7 +569,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
    PASTE YOUR APPS SCRIPT WEB APP URL BETWEEN THE QUOTES (it ends with /exec)
    ================================================================================= */
 const DEFAULT_FIRM='Patel Parth D & Associates';
-const UI_VERSION='10.40';
+const UI_VERSION='10.41';
 const WEB_APP_URL='https://script.google.com/macros/s/AKfycbywXUukgpnngf8Gj1D-2T2A2J-7qSz76Ep3a1Da5h-Ca3mJ2SwyTVjL1f9Vn1UnHLjdHg/exec';
 
 /* ---------------- constants ---------------- */
@@ -3563,7 +3570,7 @@ const GRID_TYPES=[
   {k:'ANNUAL',l:'Annual (ITR, audit, ROC)',f:'A'}];
 const GRID_ANNUAL=[['ITR',['ITR12','ITRNA','ITRA','ITRTP']],['Tax audit',['TAR']],['TP report',['TPR']],['GSTR-9',['GSTR9']],['GSTR-9C',['GSTR9C']],['GSTR-4',['GSTR4']],['Stat. audit',['STAUD']],['AOC-4',['AOC4']],['MGT-7',['MGT7']],['ADT-1',['ADT1']],['DPT-3',['DPT3']],['LLP-11',['LLP11']],['LLP-8',['LLP8']]];
 const GRID_OPTIONAL={IFF:1,PMT06:1};
-const GF={t:'GSTR3B',fy:null,fyA:null,who:'',src:'',only:'',q:''};
+const GF={t:'GSTR3B',fy:null,fyA:null,who:'',src:'',only:'',q:'',mon:null,lay:(()=>{try{return localStorage.getItem('pm_gridlay')||'two'}catch(e){return 'two'}})()};
 const tplOf=code=>TPL.find(t=>t.code===code);
 const gridApplies=(c,code)=>{const t=tplOf(code);return !!t&&(c.services||[]).some(s=>t.svc.includes(s))&&!(c.skipCodes||[]).includes(code)};
 function gridDue(t,per){
@@ -3644,14 +3651,55 @@ function gridTableHtml(cols,rows,sub){
     <tfoot><tr><td class="cn sm mut">% filed (due so far)</td>${pct.map(v=>`<td class="sm">${v==null?'':v+'%'}</td>`).join('')}<td></td></tr></tfoot></table>`;
 }
 const GRID_LEGEND=()=>`<span><span class="gc ok">✓</span> Filed</span><span><span class="gc ip">${G_CLK}</span> In progress</span><span><span class="gc od">✗</span> Overdue</span><span><span class="gc nd">○</span> Not yet due</span><span><span class="gc">–</span> Not applicable</span>`;
+/* ---------- combined GSTR-1 + GSTR-3B views (v10.41) ---------- */
+const GRID_COMBO={k:'GST',l:'GSTR-1 + 3B',f:'M',combo:true};
+const gridTypeOf=k=>k==='GST'?GRID_COMBO:(GRID_TYPES.find(x=>x.k===k)||GRID_TYPES[1]);
+const gridTabsList=()=>[GRID_TYPES[0],GRID_TYPES[1],GRID_COMBO,...GRID_TYPES.slice(2)];
+const GRID_LAYS=[['two','One below the other'],['side','Side by side'],['month','Month view']];
+function gridDefMon(fy){const ps=gridPeriods({f:'M'},fy),d=new Date();d.setDate(1);d.setMonth(d.getMonth()-1);const k=d.getFullYear()+'-'+pad(d.getMonth()+1),i=ps.findIndex(p=>p.key===k);return i>=0?i:(k<ps[0].key?0:11)}
+function gridTip(x){return `${x.t.name} · ${x.per.label||''}${x.task&&x.task.scope?' · '+scopeLbl(x.task.scope):''}\n${x.na?'Not applicable'+(x.na.r?' – '+x.na.r:''):G_TIP[x.s]}${x.task&&x.task.completedOn&&x.s==='ok'?' on '+fD(x.task.completedOn):''}${x.task&&x.task.arn?'\nARN: '+x.task.arn:''}\nDue ${fD(x.due)}${x.task&&x.task.assigneeId&&typeof uName==='function'&&D.users&&D.users.length?'\nWith '+uName(x.task.assigneeId):''}`}
+const gridBtn=(x,key)=>!x?'<span class="gc">–</span>':`<button class="gc ${x.s==='mi'?'od':x.s==='na'?'':x.s}" data-g="${key}" title="${esc(gridTip(x))}">${x.s==='na'?'–':G_ICON[x.s]}</button>`;
+const gridSt=a=>{const d=a.filter(x=>x&&x.s!=='nd'&&x.s!=='na');return {n:d.length,ok:d.filter(x=>x.s==='ok').length}};
+const gridFiled=a=>{const s=gridSt(a);return s.n?s.ok+'/'+s.n:'—'};
+const gridPct=(rows,k,i)=>{const s=gridSt(rows.map(r=>r[k][i]));return s.n?Math.round(100*s.ok/s.n)+'%':''};
+const gridCn=(r,sub,rs)=>`<td class="cn"${rs?` rowspan="${rs}"`:''} title="${esc(r.c.name)}"><span class="lnk" data-gc="${esc(r.c.id)}">${esc(r.c.name)}</span>${sub?sub(r.c):''}</td>`;
+function gridComboTwo(cols,rows,sub){
+  return `<table class="cgrid"><thead><tr><th class="cn">Client</th><th></th>${cols.map(c=>`<th>${esc(c.label)}</th>`).join('')}<th>Filed</th></tr></thead><tbody>${rows.map((r,ri)=>{
+    const line=(k,lb)=>`<td class="gl">${lb}</td>${r['c'+k].map((x,ci)=>`<td>${gridBtn(x,ri+'|'+ci+'|'+k)}</td>`).join('')}<td class="sm ${(s=>s.n&&s.ok<s.n?'over':'')(gridSt(r['c'+k]))}">${gridFiled(r['c'+k])}</td>`;
+    return `<tr class="g2a">${gridCn(r,sub,2)}${line(1,'GSTR-1')}</tr><tr class="g2b">${line(3,'GSTR-3B')}</tr>`}).join('')}</tbody>
+    <tfoot><tr><td class="cn sm mut" colspan="2">% GSTR-1 filed (due so far)</td>${cols.map((_,i)=>`<td class="sm">${gridPct(rows,'c1',i)}</td>`).join('')}<td></td></tr>
+    <tr><td class="cn sm mut" colspan="2">% GSTR-3B filed (due so far)</td>${cols.map((_,i)=>`<td class="sm">${gridPct(rows,'c3',i)}</td>`).join('')}<td></td></tr></tfoot></table>`;
+}
+function gridComboSide(cols,rows,sub){
+  return `<table class="cgrid"><thead><tr><th class="cn">Client</th>${cols.map(c=>`<th>${esc(c.label)}<div class="g2h">1 · 3B</div></th>`).join('')}<th>Filed<div class="g2h">1 · 3B</div></th></tr></thead><tbody>${rows.map((r,ri)=>
+    `<tr>${gridCn(r,sub)}${cols.map((_,ci)=>`<td><div class="gpair">${gridBtn(r.c1[ci],ri+'|'+ci+'|1')}${gridBtn(r.c3[ci],ri+'|'+ci+'|3')}</div></td>`).join('')}<td class="sm ${(a=>a.some(s=>s.n&&s.ok<s.n)?'over':'')([gridSt(r.c1),gridSt(r.c3)])}">${gridFiled(r.c1)} · ${gridFiled(r.c3)}</td></tr>`).join('')}</tbody>
+    <tfoot><tr><td class="cn sm mut">% filed (due so far) · GSTR-1 · 3B</td>${cols.map((_,i)=>`<td class="sm">${gridPct(rows,'c1',i)||'–'} · ${gridPct(rows,'c3',i)||'–'}</td>`).join('')}<td></td></tr></tfoot></table>`;
+}
+function gridComboMonth(rows,ci,cols,sub){
+  const txt=x=>{if(!x)return '<span class="gtx nd">Not applicable</span>';
+    const c=x.s==='mi'?'od':x.s;
+    const t=x.s==='ok'?'Filed'+(x.task&&x.task.completedOn?' '+fD(x.task.completedOn):''):x.s==='ip'?'In progress · due '+fD(x.due):x.s==='od'?'Overdue · due '+fD(x.due):x.s==='mi'?'Overdue, no task · due '+fD(x.due):x.s==='na'?'Not applicable':'Due '+fD(x.due);
+    return `<span class="gtx ${c}">${esc(t)}</span>`};
+  const comb=(a,b)=>{const it=[['GSTR-1',a],['GSTR-3B',b]].filter(p=>p[1]&&p[1].s!=='na');if(!it.length)return pill('–','p-gray');
+    const pend=it.filter(p=>p[1].s!=='ok');if(!pend.length)return pill('Complete','p-green');
+    const late=pend.some(p=>p[1].s==='od'||p[1].s==='mi'),lb=pend.length===it.length&&it.length>1?'Both pending':pend[0][0]+' pending';
+    return pill(lb,late?'p-red':pend.some(p=>p[1].s==='ip')?'p-blue':'p-gray')};
+  let done=0,p1=0,p3=0;
+  rows.forEach(r=>{const a=r.c1[ci],b=r.c3[ci],it=[a,b].filter(x=>x&&x.s!=='na');if(it.length&&it.every(x=>x.s==='ok'))done++;if(a&&a.s!=='na'&&a.s!=='ok')p1++;if(b&&b.s!=='na'&&b.s!=='ok')p3++});
+  return `<div class="gsum sm"><b>${esc(cols[ci].label)}</b> · ${rows.length} client(s) · <span style="color:var(--green)">${done} complete</span> · <span class="${p1?'over':''}">${p1} GSTR-1 not filed</span> · <span class="${p3?'over':''}">${p3} GSTR-3B not filed</span></div>
+   <table class="cgrid"><thead><tr><th class="cn">Client</th><th>GSTR-1</th><th>GSTR-3B</th><th>Combined</th></tr></thead><tbody>${rows.map((r,ri)=>{const a=r.c1[ci],b=r.c3[ci];
+    return `<tr>${gridCn(r,sub)}<td class="gm">${gridBtn(a,ri+'|'+ci+'|1')}${a?txt(a):''}</td><td class="gm">${gridBtn(b,ri+'|'+ci+'|3')}${b?txt(b):''}</td><td>${comb(a,b)}</td></tr>`}).join('')}</tbody></table>`;
+}
 VIEWS.grid={
   mount(el){
     if(GF.fy==null)GF.fy=fyStart();if(GF.fyA==null)GF.fyA=fyStart()-1;
     const fys=[0,1,2,3,4].map(i=>fyStart()-i);
-    const type=GRID_TYPES.find(x=>x.k===GF.t)||GRID_TYPES[1],ann=type.f==='A';
+    const type=gridTypeOf(GF.t),ann=type.f==='A';
+    if(type.combo&&GF.mon==null)GF.mon=gridDefMon(GF.fy);
     const all=can('tasksAll'),cons=consultants();
     el.innerHTML=`<div class="bar" style="flex-wrap:wrap">
-      <div class="tabs" id="gT" style="margin:0;flex-wrap:wrap">${GRID_TYPES.map(x=>`<button data-gt="${x.k}" class="${x.k===type.k?'on':''}">${esc(x.l)}</button>`).join('')}</div></div>
+      <div class="tabs" id="gT" style="margin:0;flex-wrap:wrap">${gridTabsList().map(x=>`<button data-gt="${x.k}" class="${x.k===type.k?'on':''}">${esc(x.l)}</button>`).join('')}</div></div>
+     ${type.combo?`<div class="bar glay"><span class="sm mut">View:</span><div class="tabs" id="gL" style="margin:0">${GRID_LAYS.map(([k,l])=>`<button data-gl="${k}" class="${k===GF.lay?'on':''}">${l}</button>`).join('')}</div>${GF.lay==='month'?`<select id="gMon">${opts(gridPeriods(type,GF.fy).map((p,i)=>[i,new Date(p.y,p.m-1,1).toLocaleDateString('en-IN',{month:'long',year:'numeric'})]),GF.mon)}</select>`:''}</div>`:''}
      <div class="bar"><select id="gFy">${opts(fys.map(y=>[y,ann?`Returns for FY ${fyLong(y)} (AY ${fyLong(y+1)})`:'FY '+fyLong(y)]),ann?GF.fyA:GF.fy)}</select>
       ${all?`<select id="gWho">${opts([['','All in-charges'],...activeUsers().map(u=>[u.id,u.name])],GF.who)}</select>`:''}
       <select id="gSrc">${opts([['','Direct + consultant clients'],['direct','Direct clients only'],['cons','All consultant work'],...cons.map(c=>[c.id,'Via '+c.name])],GF.src||'')}</select>
@@ -3661,7 +3709,9 @@ VIEWS.grid={
      <div class="card" style="padding:0"><div id="gWrap" style="overflow:auto"></div></div>
      <div class="sm mut" style="margin-top:10px;display:flex;gap:16px;flex-wrap:wrap">${GRID_LEGEND()}<span><span class="cvia">via</span> Work received through a consultant</span><span>Click a box to open the task${can('generator')?' or mark it filed':''}. Tick the services in each client’s record to decide which returns apply.</span></div>`;
     $$('#gT [data-gt]').forEach(b=>b.onclick=()=>{GF.t=b.dataset.gt;this.mount(el)});
-    $('#gFy').onchange=e=>{if(ann)GF.fyA=+e.target.value;else GF.fy=+e.target.value;this.draw()};
+    $$('#gL [data-gl]').forEach(b=>b.onclick=()=>{GF.lay=b.dataset.gl;try{localStorage.setItem('pm_gridlay',GF.lay)}catch(e){}this.mount(el)});
+    const gm=$('#gMon');if(gm)gm.onchange=e=>{GF.mon=+e.target.value;this.draw()};
+    $('#gFy').onchange=e=>{if(ann)GF.fyA=+e.target.value;else GF.fy=+e.target.value;if(type.combo){GF.mon=gridDefMon(GF.fy);this.mount(el);return}this.draw()};
     const w=$('#gWho');if(w)w.onchange=e=>{GF.who=e.target.value;this.draw()};
     $('#gSrc').onchange=e=>{GF.src=e.target.value;this.draw()};const gp=$('#gPick');if(gp)gp.onclick=()=>gridPick(()=>this.draw());
     $('#gOnly').onchange=e=>{GF.only=e.target.value;this.draw()};
@@ -3672,14 +3722,19 @@ VIEWS.grid={
   },
   update(){this.draw()},
   model(){
-    const type=GRID_TYPES.find(x=>x.k===GF.t)||GRID_TYPES[1],fy=type.f==='A'?GF.fyA:GF.fy;
+    const type=gridTypeOf(GF.t),fy=type.f==='A'?GF.fyA:GF.fy;
     const me=D.me.id,all=can('tasksAll'),q=GF.q.trim().toLowerCase();
     let cls=activeClients();
     if(!all)cls=cls.filter(c=>c.inchargeId===me||c.partnerId===me||D.tasks.some(t=>t.clientId===c.id&&(t.assigneeId===me||t.reviewerId===me)));
     if(GF.who)cls=cls.filter(c=>c.inchargeId===GF.who);
     if(GF.src==='direct')cls=cls.filter(c=>!c.consultantId);else if(GF.src==='cons')cls=cls.filter(c=>c.consultantId);else if(GF.src)cls=cls.filter(c=>c.consultantId===GF.src);
     if(q)cls=cls.filter(c=>(c.name+' '+(c.code||'')+' '+(c.pan||'')).toLowerCase().includes(q));
-    let {cols,rows}=gridBuild(type,fy,cls,D.tasks);
+    let cols,rows;
+    if(type.combo){
+      const b1=gridBuild(GRID_TYPES[0],fy,cls,D.tasks),b3=gridBuild(GRID_TYPES[1],fy,cls,D.tasks);
+      const m1=new Map(b1.rows.map(r=>[r.c.id,r.cells])),m3=new Map(b3.rows.map(r=>[r.c.id,r.cells])),blank=()=>b1.cols.map(()=>null);
+      cols=b1.cols;rows=cls.filter(c=>m1.has(c.id)||m3.has(c.id)).map(c=>{const c1=m1.get(c.id)||blank(),c3=m3.get(c.id)||blank();return {c,c1,c3,cells:c1.concat(c3)}});
+    }else({cols,rows}=gridBuild(type,fy,cls,D.tasks));
     if(GF.only==='pending')rows=rows.filter(r=>r.cells.some(x=>x&&(x.s==='od'||x.s==='mi')));
     return {type,cols,rows};
   },
@@ -3687,8 +3742,15 @@ VIEWS.grid={
     const {type,cols,rows}=this.model();this.last={type,cols,rows};
     const wrap=$('#gWrap');if(!wrap)return;
     if(!rows.length){wrap.innerHTML=`<div class="empty">No clients in this view.<br><span class="sm">Tick the services (e.g. <b>GST Monthly</b>, <b>GST QRMP</b>, <b>TDS</b>, <b>ITR</b>) in each client’s record, then use the compliance calendar to create tasks.</span></div>`;return}
-    wrap.innerHTML=gridTableHtml(cols,rows,c=>`<div class="sm mut">${c.inchargeId?esc(uName(c.inchargeId)):''}${c.consultantId?`${c.inchargeId?' · ':''}<span class="cvia" title="Work received through this consultant">via ${esc(cName(c.consultantId))}</span>`:''}</div>`);
-    $$('#gWrap [data-g]').forEach(b=>b.onclick=()=>{const [ri,ci]=b.dataset.g.split('|').map(Number);this.cellClick(rows[ri].cells[ci])});
+    const subf=c=>`<div class="sm mut">${c.inchargeId?esc(uName(c.inchargeId)):''}${c.consultantId?`${c.inchargeId?' · ':''}<span class="cvia" title="Work received through this consultant">via ${esc(cName(c.consultantId))}</span>`:''}</div>`;
+    let shown=rows;
+    if(type.combo){
+      if(GF.lay==='month'){const ci=GF.mon==null?0:GF.mon;shown=rows.filter(r=>(r.c1[ci]||r.c3[ci])&&(GF.only!=='pending'||[r.c1[ci],r.c3[ci]].some(x=>x&&(x.s==='od'||x.s==='mi'))));
+        if(!shown.length){wrap.innerHTML='<div class="empty">No clients to show for this month.</div>';return}
+        wrap.innerHTML=gridComboMonth(shown,ci,cols,subf)}
+      else wrap.innerHTML=(GF.lay==='side'?gridComboSide:gridComboTwo)(cols,rows,subf);
+    }else wrap.innerHTML=gridTableHtml(cols,rows,subf);
+    $$('#gWrap [data-g]').forEach(b=>b.onclick=()=>{const [ri,ci,k]=b.dataset.g.split('|'),r=shown[+ri];this.cellClick(k?r['c'+k][+ci]:r.cells[+ci])});
     $$('#gWrap [data-gc]').forEach(a=>a.onclick=()=>clientModal(a.dataset.gc));
   },
   gid(x){return (x.c.id+'__'+x.code+'__'+x.per.key).replace(/[^A-Za-z0-9_\-]/g,'-')},
@@ -3732,8 +3794,11 @@ VIEWS.grid={
     try{await loadXLSX()}catch(e){toast('Excel library could not load – check internet',true);return}
     const W={ok:'Filed',ip:'In progress',od:'Overdue',mi:'Overdue',nd:'Not due',na:'N/A'};
     const aoa=[[`${D.settings.firmName||DEFAULT_FIRM} – ${type.l} – FY ${fyLong(type.f==='A'?GF.fyA:GF.fy)}`],[],['Client','PAN','In-charge','Work through',...cols.map(c=>c.label)]];
-    rows.forEach(r=>aoa.push([r.c.name,r.c.pan||'',r.c.inchargeId?uName(r.c.inchargeId):'',r.c.consultantId?cName(r.c.consultantId):'Direct',...r.cells.map(x=>x?(W[x.s]+(x.task&&x.task.completedOn&&x.s==='ok'?' '+fD(x.task.completedOn):'')+(x.task&&x.task.arn?' · '+x.task.arn:'')):'N/A')]));
-    const wb=XLSX.utils.book_new(),ws=XLSX.utils.aoa_to_sheet(aoa);ws['!cols']=[{wch:32},{wch:12},{wch:16},{wch:24},...cols.map(()=>({wch:16}))];
+    const fx=x=>x?(W[x.s]+(x.task&&x.task.completedOn&&x.s==='ok'?' '+fD(x.task.completedOn):'')+(x.task&&x.task.arn?' · '+x.task.arn:'')):'N/A';
+    const pre=r=>[r.c.name,r.c.pan||'',r.c.inchargeId?uName(r.c.inchargeId):'',r.c.consultantId?cName(r.c.consultantId):'Direct'];
+    if(type.combo){aoa[2].splice(4,0,'Return');rows.forEach(r=>{aoa.push([...pre(r),'GSTR-1',...r.c1.map(fx)]);aoa.push([...pre(r),'GSTR-3B',...r.c3.map(fx)])})}
+    else rows.forEach(r=>aoa.push([...pre(r),...r.cells.map(fx)]));
+    const wb=XLSX.utils.book_new(),ws=XLSX.utils.aoa_to_sheet(aoa);ws['!cols']=[{wch:32},{wch:12},{wch:16},{wch:24},...(type.combo?[{wch:10}]:[]),...cols.map(()=>({wch:16}))];
     XLSX.utils.book_append_sheet(wb,ws,type.l.replace(/[^A-Za-z0-9 \-]/g,'').slice(0,28));XLSX.writeFile(wb,`Compliance-${type.k}-FY${fyLong(type.f==='A'?GF.fyA:GF.fy)}.xlsx`);
   }
 };
