@@ -569,7 +569,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
    PASTE YOUR APPS SCRIPT WEB APP URL BETWEEN THE QUOTES (it ends with /exec)
    ================================================================================= */
 const DEFAULT_FIRM='Patel Parth D & Associates';
-const UI_VERSION='10.41';
+const UI_VERSION='10.43';
 const WEB_APP_URL='https://script.google.com/macros/s/AKfycbywXUukgpnngf8Gj1D-2T2A2J-7qSz76Ep3a1Da5h-Ca3mJ2SwyTVjL1f9Vn1UnHLjdHg/exec';
 
 /* ---------------- constants ---------------- */
@@ -1359,7 +1359,8 @@ function taskModal(id,preset={}){
    <div class="sub"><h4>Activity</h4><div class="loglist">${(t.log||[]).slice().reverse().map(l=>`<div>${fDT(l.at)} · <b>${esc(uName(l.by))}</b> · ${esc(l.t)}</div>`).join('')}</div></div>`:''}`;
   const remA=t&&ed&&!isDone(t)&&t.assigneeId&&t.assigneeId!==D.me.id?remindBtns(U[t.assigneeId],[t],false,'Remind '+uName(t.assigneeId).split(' ')[0]):'';
   const remR=t&&(ed||t.assigneeId===D.me.id)&&t.status==='Under Review'&&t.reviewerId&&t.reviewerId!==D.me.id?remindBtns(U[t.reviewerId],[t],true,'Remind reviewer'):'';
-  const foot=`${t&&ed&&!locked?'<button class="btn dan" id="tDel">Delete</button>':''}${remA}${remR}${t&&ed?'<button class="btn" id="tDup">Duplicate</button>':''}${t&&can('billEdit')&&isDone(t)&&!t.invoiceId&&t.billable!==false&&t.clientId?'<button class="btn teal" id="tBill">Raise invoice</button>':''}<span class="grow"></span><button class="btn" data-x>${canEditAny?'Cancel':'Close'}</button>${canEditAny?'<button class="btn pri" id="tSave">Save</button>':''}`;
+  const naOk=!!(t&&ed&&!locked&&can('generator')&&String(t.genKey||'').includes('|')&&t.clientId&&!t.consultantId&&t.status==='Not Started'&&!(t.timeLog||[]).length&&!(Number(t.hours)>0)&&!(t.subs||[]).length);
+  const foot=`${t&&ed&&!locked?'<button class="btn dan" id="tDel">Delete</button>':''}${naOk?'<button class="btn" id="tNA" title="Remove this task and mark the return as not applicable for this client and period">Not applicable</button>':''}${remA}${remR}${t&&ed?'<button class="btn" id="tDup">Duplicate</button>':''}${t&&can('billEdit')&&isDone(t)&&!t.invoiceId&&t.billable!==false&&t.clientId?'<button class="btn teal" id="tBill">Raise invoice</button>':''}<span class="grow"></span><button class="btn" data-x>${canEditAny?'Cancel':'Close'}</button>${canEditAny?'<button class="btn pri" id="tSave">Save</button>':''}`;
   const m=modal(t?esc(t.title)+scopePill(t):'New task',body,foot);
   {const sc=m.querySelector('[name=scope]'),uc=m.querySelector('[name=udinRequired]'),gw=m.querySelector('#tGridW'),al=m.querySelector('#tArnL');const sync=()=>{if(!sc)return;const d=wtDef(sc.value);if(uc&&d.udin)uc.checked=true;if(gw)gw.style.display=d.grid?'':'none';if(al)al.firstChild.textContent=d.arn?'ARN / acknowledgement no.':'Observations sent / reference'};if(sc){sc.addEventListener('change',sync);sync()}}
   {const ba=m.querySelector('#taAcc'),br=m.querySelector('#taRet');
@@ -1374,6 +1375,9 @@ function taskModal(id,preset={}){
   };
   if(t){
     const del=m.querySelector('#tDel');if(del)del.onclick=async()=>{if(await confirmBox('Delete this task?','Delete'))await run('deleteTasks',{ids:[t.id]},'Task deleted');else taskModal(t.id)};
+    const nab=m.querySelector('#tNA');if(nab)nab.onclick=()=>{const [code,key]=String(t.genKey).split('|');
+      const mm=modal('Mark as not applicable',`<p style="margin-top:0"><b>${esc(cName(t.clientId))}</b> · ${esc(t.title)} · ${esc(t.period||key)}</p><p class="sm">This task has not been started. It will be <b>removed</b>, and this return will show as <b>Not applicable</b> (–) in the compliance grid for this period only. You can undo it later by clicking the dash in the grid.</p><label style="display:block">Reason<input id="naR" maxlength="120" style="width:100%;margin-top:4px" placeholder="e.g. Turnover below limit / GST registration cancelled"></label>`,`<button class="btn" data-x>Cancel</button><span class="grow"></span><button class="btn pri" id="naGo">Mark as not applicable</button>`,'nar');
+      mm.querySelector('#naGo').onclick=async()=>{const b=mm.querySelector('#naGo');b.disabled=true;const r=await run('gridNA',{clientId:t.clientId,code,key,on:true,reason:mm.querySelector('#naR').value,taskId:t.id},'Marked as not applicable');b.disabled=false;if(r)closeModal()}};
     const dup=m.querySelector('#tDup');if(dup)dup.onclick=()=>{const {id:_,log,timeLog,hours,invoiceId,invoiceNo,createdAt,createdBy,updatedAt,updatedBy,genKey,...rest}=t;taskModal(null,{...rest,status:'Not Started',arn:'',completedOn:''})};
     const bl=m.querySelector('#tBill');if(bl)bl.onclick=()=>invoiceBuilder({clientId:t.clientId,taskIds:[t.id]});
     bindTaskExtras(m,t,ed||own);bindRemind(m);
@@ -1456,7 +1460,12 @@ function clientModal(id){
     $$('[data-fk]',el).forEach(x=>x.onchange=()=>fm[+x.dataset.fk][0]=x.value);$$('[data-fv]',el).forEach(x=>x.oninput=()=>fm[+x.dataset.fv][1]=x.value);$$('[data-fr]',el).forEach(x=>x.onclick=()=>{fm.splice(+x.dataset.fr,1);fmDraw()})};fmDraw();
   const fa=m.querySelector('#fmAdd');if(fa)fa.onclick=()=>{fm.push([TPL[0].code,'']);fmDraw()};
   const cSync=()=>{const isC=m.querySelector('#cIsC').checked;$$('.cvia',m).forEach(x=>x.style.display=isC?'none':'flex');$$('.ccons',m).forEach(x=>x.style.display=isC?'flex':'none')};cSync();m.querySelector('#cIsC').addEventListener('change',cSync);
-  const s=m.querySelector('#cSave');if(s)s.onclick=async()=>{const o=formData(m.querySelector('#cf'));o.active=o.active!=='0';o.services=[...sel];{const app=new Set(TPL.filter(t=>t.svc.some(x=>sel.has(x))).map(t=>t.code));o.skipCodes=[...skip].filter(x=>app.has(x))}if(can('billView')){o.feeMap={};fm.forEach(([k,v])=>{if(Number(v)>0)o.feeMap[k]=Number(v)})}if(c)o.id=c.id;s.disabled=true;const r=await run('saveClient',{client:o},'Client saved');s.disabled=false;if(r)closeModal()};
+  const s=m.querySelector('#cSave');if(s)s.onclick=async()=>{const o=formData(m.querySelector('#cf'));o.active=o.active!=='0';o.services=[...sel];{const app=new Set(TPL.filter(t=>t.svc.some(x=>sel.has(x))).map(t=>t.code));o.skipCodes=[...skip].filter(x=>app.has(x))}if(can('billView')){o.feeMap={};fm.forEach(([k,v])=>{if(Number(v)>0)o.feeMap[k]=Number(v)})}if(c)o.id=c.id;s.disabled=true;const r=await run('saveClient',{client:o},'Client saved');s.disabled=false;
+    if(r){closeModal();
+      if(c){const was=new Set(c.skipCodes||[]),nw=(o.skipCodes||[]).filter(x=>!was.has(x));
+        if(nw.length){const L=(D.tasks||[]).filter(t=>t.clientId===c.id&&nw.includes(String(t.genKey||'').split('|')[0])&&t.status==='Not Started'&&!t.invoiceId&&!t.consultantId&&!(t.timeLog||[]).length&&!(Number(t.hours)>0)&&!(t.subs||[]).length);
+          if(L.length){const nm=nw.map(x=>{const q=TPL.find(y=>y.code===x);return q?q.name:x}).join(', ');
+            if(await confirmBox(`You un-ticked ${nm} for this client. ${L.length} task(s) that have not been started already exist for it (${L.slice(0,4).map(t=>(t.title||'')+(t.period?' – '+t.period:'')).join('; ')}${L.length>4?'…':''}). Remove them too? Choose Cancel to keep them.`,'Remove '+L.length+' task(s)'))await run('deleteTasks',{ids:L.map(t=>t.id)},L.length+' task(s) removed');else closeModal()}}}}};
   const d=m.querySelector('#cDel');if(d)d.onclick=async()=>{if(await confirmBox(`Delete client “${c.name}”? Tip: mark Inactive instead to keep history.`,'Delete'))await run('deleteClient',{id:c.id},'Client deleted');else clientModal(c.id)};
   const vt=m.querySelector('#cTasks');if(vt)vt.onclick=()=>{closeModal();tasksGo({client:c.id})};
   const so=m.querySelector('#cSoa');if(so)so.onclick=()=>statementModal(c.id);
@@ -1497,21 +1506,22 @@ VIEWS.calendar={
   gid(c,t,p){return `${c}__${t.code}__${p.key}`.replace(/[^A-Za-z0-9_\-]/g,'-')},
   clients(){const t=this.tpl(),all=$('#gAll').checked;return activeClients().filter(c=>all||((c.services||[]).some(s=>t.svc.includes(s))&&!(c.skipCodes||[]).includes(t.code)))},
   exists(id){return D.tasks.some(x=>x.id===id)},
+  na(c,t,p){const m=c.naPeriods;return !!(p&&m&&!Array.isArray(m)&&m[t.code+'|'+p.key])},
   update(){
     const t=this.tpl(),p=this.period();
     $('#gML').classList.toggle('hidden',t.freq!=='M');$('#gFL').classList.toggle('hidden',t.freq==='M');$('#gQL').classList.toggle('hidden',t.freq!=='Q');
     if(!G.touched)$('#gD').value=this.due(t,p);
     $('#gN').innerHTML=`<b>Standard due date:</b> ${esc(t.note)}<br>Tasks are created as “${esc(t.name)}” for ${esc(p?p.label:'')}. Existing tasks for the same client, compliance and period are skipped.<br>Check for extensions on the <a href="${t.ref}" target="_blank" rel="noopener">official portal</a> before creating.`;
-    const list=this.clients();if(G.auto&&p)list.forEach(c=>{if(!this.exists(this.gid(c.id,t,p)))G.pick.add(c.id)});G.auto=false;
-    $('#gL').innerHTML=list.length?`<table class="t"><tbody>${list.map(c=>{const ex=p&&this.exists(this.gid(c.id,t,p));return `<tr><td style="width:30px"><input type="checkbox" data-id="${c.id}" ${G.pick.has(c.id)&&!ex?'checked':''} ${ex?'disabled':''}></td><td>${esc(c.name)}<div class="sm mut">${esc(uName(c.inchargeId))}${c.partnerId?' · Partner: '+esc(uName(c.partnerId)):''}</div></td>${can('fees')?`<td class="num sm">${this.fee(c,t)?inr(this.fee(c,t),0):'<span class="mut">no fee set</span>'}</td>`:''}<td class="num">${ex?pill('Already created','p-green'):''}</td></tr>`}).join('')}</tbody></table>`
+    const list=this.clients();if(G.auto&&p)list.forEach(c=>{if(!this.exists(this.gid(c.id,t,p))&&!this.na(c,t,p))G.pick.add(c.id)});G.auto=false;
+    $('#gL').innerHTML=list.length?`<table class="t"><tbody>${list.map(c=>{const na=this.na(c,t,p),ex=p&&(na||this.exists(this.gid(c.id,t,p)));return `<tr><td style="width:30px"><input type="checkbox" data-id="${c.id}" ${G.pick.has(c.id)&&!ex?'checked':''} ${ex?'disabled':''}></td><td>${esc(c.name)}<div class="sm mut">${esc(uName(c.inchargeId))}${c.partnerId?' · Partner: '+esc(uName(c.partnerId)):''}</div></td>${can('fees')?`<td class="num sm">${this.fee(c,t)?inr(this.fee(c,t),0):'<span class="mut">no fee set</span>'}</td>`:''}<td class="num">${na?pill('Not applicable','p-gray'):ex?pill('Already created','p-green'):''}</td></tr>`}).join('')}</tbody></table>`
       :`<div class="empty">No active clients are tagged for “${esc(t.svc.join(' / '))}”. Tag services in each client, or tick “Show all clients”.</div>`;
     $$('#gL input[type=checkbox]').forEach(cb=>cb.onchange=()=>{cb.checked?G.pick.add(cb.dataset.id):G.pick.delete(cb.dataset.id);this.summary()});
     this.summary();
   },
-  summary(){const t=this.tpl(),p=this.period();const n=this.clients().filter(c=>G.pick.has(c.id)&&p&&!this.exists(this.gid(c.id,t,p))).length;$('#gS').textContent=p?`${n} task(s) will be created · due ${fD($('#gD').value)}`:'';$('#gGo').disabled=!n},
+  summary(){const t=this.tpl(),p=this.period();const n=this.clients().filter(c=>G.pick.has(c.id)&&p&&!this.exists(this.gid(c.id,t,p))&&!this.na(c,t,p)).length;$('#gS').textContent=p?`${n} task(s) will be created · due ${fD($('#gD').value)}`:'';$('#gGo').disabled=!n},
   async go(){
     const t=this.tpl(),p=this.period(),due=$('#gD').value,a=$('#gA').value,rv=$('#gR').value,pr=$('#gP').value;
-    const list=this.clients().filter(c=>G.pick.has(c.id)&&!this.exists(this.gid(c.id,t,p)));if(!list.length)return;
+    const list=this.clients().filter(c=>G.pick.has(c.id)&&!this.exists(this.gid(c.id,t,p))&&!this.na(c,t,p));if(!list.length)return;
     const tasks=list.map(c=>({id:this.gid(c.id,t,p),title:t.name,clientId:c.id,category:t.cat,period:p.label,dueDate:due,assigneeId:a==='__inch'?(c.inchargeId||''):a,reviewerId:rv==='__part'?(c.partnerId||''):rv,priority:pr,genKey:t.code+'|'+p.key,consultantId:c.consultantId||'',...(this.fee(c,t)?{fees:this.fee(c,t)}:{})}));
     $('#gGo').disabled=true;$('#gGo').textContent='Creating…';
     const d=await run('createTasks',{tasks});$('#gGo').textContent='Create tasks';G.pick.clear();
