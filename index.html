@@ -257,6 +257,8 @@ table.cgrid th.cn{background:var(--soft);z-index:3}table.cgrid tfoot td{backgrou
 .gc{display:inline-flex;width:28px;height:26px;border-radius:6px;align-items:center;justify-content:center;font-size:14px;border:0;background:transparent;color:var(--muted);cursor:default;font-family:inherit}
 button.gc{cursor:pointer}button.gc:hover{outline:2px solid var(--teal)}
 .cvia{color:var(--amber);font-weight:600}
+.gdd{position:relative}.gdd summary{list-style:none;cursor:pointer}.gdd summary::-webkit-details-marker{display:none}
+.gpop{position:absolute;z-index:30;top:calc(100% + 4px);left:0;background:#fff;border:1px solid var(--line);border-radius:10px;padding:8px 14px 12px;box-shadow:0 8px 24px rgba(11,37,69,.14);min-width:230px;max-height:340px;overflow:auto}
 .gpair{display:flex;gap:2px;justify-content:center}.gpair .gc{width:24px}
 table.cgrid .gl{text-align:left;font-size:11px;color:var(--muted);padding-left:8px;font-weight:600}
 table.cgrid tr.g2a td:not(.cn){border-bottom:0}
@@ -569,7 +571,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
    PASTE YOUR APPS SCRIPT WEB APP URL BETWEEN THE QUOTES (it ends with /exec)
    ================================================================================= */
 const DEFAULT_FIRM='Patel Parth D & Associates';
-const UI_VERSION='10.43';
+const UI_VERSION='10.46';
 const WEB_APP_URL='https://script.google.com/macros/s/AKfycbywXUukgpnngf8Gj1D-2T2A2J-7qSz76Ep3a1Da5h-Ca3mJ2SwyTVjL1f9Vn1UnHLjdHg/exec';
 
 /* ---------------- constants ---------------- */
@@ -632,7 +634,7 @@ const ICON={dashboard:'M3 3h7v9H3zM14 3h7v5h-7zM14 12h7v9h-7zM3 16h7v5H3z',desk:
  docushield:'M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10zM9 12l2 2 4-4', certs:'M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8zM14 2v6h6M9 13l2 2 4-4M9 17h6',certMasters:'M4 19.5A2.5 2.5 0 016.5 17H20M4 19.5A2.5 2.5 0 006.5 22H20V2H6.5A2.5 2.5 0 004 4.5v15z',pdftools:'M14 3H7a2 2 0 00-2 2v14a2 2 0 002 2h10a2 2 0 002-2V8zM14 3v5h5M9 13h6M9 17h4'};
 const NAV=[
  {v:'home',l:'Home',h:1},{v:'c360',l:'Client',h:1},{g:'Work'},{v:'dashboard',l:'Dashboard'},{v:'desk',l:'Team desk'},{v:'tasks',l:'Tasks'},{v:'board',l:'Workflow board'},{v:'calendar',l:'Compliance calendar',p:'generator'},{v:'grid',l:'Compliance grid'},{v:'notices',l:'Notices & litigation'},{v:'leave',l:'Leave & capacity'},
- {g:'Clients & billing'},{v:'clients',l:'Clients'},{v:'consultants',l:'Consultants'},{v:'expenses',l:'Expenses & claims'},{v:'invoices',l:'Invoices',p:'billView'},{v:'retainers',l:'Retainer billing',p:'billEdit'},{v:'receipts',l:'Receipts',p:'billView'},{v:'reports',l:'Reports',p:'billView'},{v:'exports',l:'Tally, GSTR-1 & TDS',p:'billView'},
+ {g:'Clients & billing'},{v:'clients',l:'Clients'},{v:'consultants',l:'Consultants'},{v:'expenses',l:'Expenses & claims'},{v:'invoices',l:'Invoices',p:'billView'},{v:'memos',l:'Memo bills',p:'billView'},{v:'retainers',l:'Retainer billing',p:'billEdit'},{v:'receipts',l:'Receipts',p:'billView'},{v:'reports',l:'Reports',p:'billView'},{v:'exports',l:'Tally, GSTR-1 & TDS',p:'billView'},
  {g:'Registers'},{v:'udin',l:'UDIN register',p:'udinView'},{v:'dsc',l:'DSC register'},{v:'vault',l:'Credentials vault',p:'vault'},
  {g:'Certificates',p:'certView'},{v:'certs',l:'Certificates',p:'certView'},{v:'certMasters',l:'Types & formats',p:'certMasters'},
  {g:'Tools',p:'pdfTools'},{v:'docushield',l:'Kavach',s:'Document shield',k:'pdf toolkit docushield stamp seal signature merge split compress ocr redact dsc paper book gstr',p:'pdfTools'},
@@ -865,9 +867,9 @@ function go(v){if(location.hash==='#'+v)route();else location.hash=v}
 /* ---------------- v10.34 Home tiles, top bar, favourites, search ---------------- */
 let NAVMODE=lsGet('pm_navmode','home');if(NAVMODE!=='classic')NAVMODE='home';
 const defView=()=>NAVMODE==='home'?'home':'dashboard';
-ICON.home='M3 11l9-8 9 8M5 10v10h14V10M10 20v-6h4v6';ICON.search='M11 19a8 8 0 100-16 8 8 0 000 16zM21 21l-4.3-4.3';ICON.ext='M7 17L17 7M8 7h9v9';
+ICON.home='M3 11l9-8 9 8M5 10v10h14V10M10 20v-6h4v6';ICON.memos='M6 2h9l5 5v15H6zM14 2v6h6M9 13h8M9 17h5M9 9h2';ICON.search='M11 19a8 8 0 100-16 8 8 0 000 16zM21 21l-4.3-4.3';ICON.ext='M7 17L17 7M8 7h9v9';
 const GSK={'Daily work':'Karma','Compliance':'Vidhi','Clients':'Mitra','Billing':'Dakṣiṇā','Reports & exports':'Vivaraṇa','Certificates & registers':'Pramāṇa','Office':'Sabhā','Tools':'Yantra','Administration':'Vyavasthā'};
-const HGROUPS=[['Daily work',['dashboard','desk','tasks','board']],['Compliance',['calendar','grid','notices']],['Clients',['clients','consultants']],['Billing',['invoices','retainers','receipts','expenses']],['Reports & exports',['reports','exports']],['Certificates & registers',['certs','udin','dsc','vault','certMasters']],['Office',['leave','@att']],['Tools',['docushield']],['Administration',['users','settings','import','yearend','audit']]];
+const HGROUPS=[['Daily work',['dashboard','desk','tasks','board']],['Compliance',['calendar','grid','notices']],['Clients',['clients','consultants']],['Billing',['invoices','memos','retainers','receipts','expenses']],['Reports & exports',['reports','exports']],['Certificates & registers',['certs','udin','dsc','vault','certMasters']],['Office',['leave','@att']],['Tools',['docushield']],['Administration',['users','settings','import','yearend','audit']]];
 const FAV_DEF=['tasks','desk','invoices','certs','clients'],FAV_MAX=5;
 const okView=v=>{const n=NAV.find(x=>x.v===v);return !!n&&!n.h&&(!n.p||can(n.p))&&!!VIEWS[v]};
 const favKey=()=>'pm_fav_'+(D&&D.me?D.me.id:'');
@@ -885,6 +887,7 @@ function navBadges(){
   if(can('expApprove'))add('expenses',(D.expenses||[]).filter(e=>e.claimStatus==='Pending approval').length,'a','Claims pending approval');
   if(can('billView'))add('invoices',(D.invoices||[]).filter(i=>i.status!=='Cancelled'&&i.balance>0.5&&i.dueDate&&days(i.dueDate)<0).length,'','Overdue invoices');
   if(can('billEdit'))add('receipts',(D.payNotes||[]).length,'a','Payments reported by consultants – to confirm');
+  if(can('billView'))add('memos',memoPaidNC().length,'','Memo bills paid – tax invoice not issued');
   return B;
 }
 function navHome(){
@@ -913,7 +916,7 @@ function homeDraw(){
   const nOpen=mine.length,nToday=mine.filter(t=>t.dueDate===td).length,nOver=mine.filter(t=>t.dueDate&&t.dueDate<td).length;
   const st=(n,l,cls)=>okView('tasks')?`<a href="#tasks" class="${cls||''}"><b>${n}</b><span>${l}</span></a>`:`<div class="${cls||''}"><b>${n}</b><span>${l}</span></div>`;
   let h=`<div class="hm-hero"><div class="hm-hl"><div class="hm-logo"><img alt=""></div><div><div class="hm-firm"><span class="rn"><svg class="rta" aria-hidden="true"><use href="#rtaM"/></svg>Ṛta</span>${esc(D.settings.firmName||DEFAULT_FIRM||'')}</div><h1><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${hr>=19||hr<5?MOON:SUN}"/></svg>${gr}, ${esc((D.me.name||'').split(' ')[0])}</h1><div class="hm-date">${now.toLocaleDateString('en-IN',{weekday:'long',day:'numeric',month:'long',year:'numeric'})}</div></div></div><div class="hm-hs">${st(nOpen,'My open tasks')}${st(nToday,'Due today')}${st(nOver,'Overdue',nOver?'bad':'')}</div></div>`;
-  const ORD=['tasks','desk','notices','expenses','invoices','receipts'],chips=[];
+  const ORD=['tasks','desk','notices','expenses','invoices','receipts','memos'],chips=[];
   ORD.forEach(v=>(B[v]||[]).forEach(x=>chips.push(`<a class="att ${x.c?'a':'r'}" href="#${v}" style="--d:${chips.length}"><b>${x.n}</b>${esc(x.t)}</a>`)));
   h+=`<div class="att-row">${chips.length?chips.join(''):'<span class="att ok">✓ Nothing needs your attention today</span>'}</div>`;
   const rc=lsGet(recKey(),[]).filter(x=>x.k!=='v'||okView(x.id)).slice(0,6);
@@ -932,7 +935,7 @@ function homeDraw(){
 const NEWITEMS=()=>{const L=[];if(isViewer())return L;
   L.push({l:'New task',v:'tasks',f:()=>taskModal(null,{})});
   L.push({l:'New Team desk item',v:'desk',f:()=>{go('desk');setTimeout(()=>{const q=$('#dkQ');if(q)q.focus()},350)}});
-  if(can('billEdit')){L.push({l:'New invoice',v:'invoices',f:()=>invoiceBuilder({})});L.push({l:'New receipt',v:'receipts',f:()=>receiptModal({})})}
+  if(can('billEdit')){L.push({l:'New invoice',v:'invoices',f:()=>invoiceBuilder({})});L.push({l:'New memo bill',v:'memos',f:()=>invoiceBuilder({memo:true})});L.push({l:'New receipt',v:'receipts',f:()=>receiptModal({})})}
   L.push({l:'New expense claim',v:'expenses',f:()=>expenseModal(null)});
   if(can('certEdit'))L.push({l:'New certificate',v:'certs',f:()=>certNewModal()});
   if(can('udinEdit'))L.push({l:'New UDIN entry',v:'udin',f:()=>udinModal(null,{})});
@@ -1170,6 +1173,7 @@ VIEWS.dashboard={
     const nDue=D.notices.filter(n=>n.status==='Open'&&((n.replyDue&&days(n.replyDue)<=7)||(n.hearingDate&&days(n.hearingDate)>=0&&days(n.hearingDate)<=7)));
     k.push(['Notice replies / hearings (7 days)',nDue.length,nDue.length?'red':'',()=>go('notices')]);
     const dExp=D.dsc.filter(d=>days(d.expiryDate)<=30);k.push(['DSC expired / expiring (30 days)',dExp.length,dExp.length?'amber':'',()=>{DF.f='';go('dsc')}]);
+    if(can('billView')){const nc=memoPaidNC().length;if(nc)k.push(['Memo bills paid – no tax invoice',nc,'amber',()=>{MF.st='PaidNC';go('memos')}])}
     if(can('udinView')){const mu=missingUdin().length;k.push(['Completed without UDIN',mu,mu?'red':'',()=>go('udin')])}
     if(can('leaveApprove')){const lp=D.leaves.filter(l=>l.status==='Pending').length;if(lp)k.push(['Leave requests to approve',lp,'amber',()=>{LV.tab='appr';go('leave')}])}
     let html=`<div class="sect">Work</div><div class="kpis">${k.map((x,i)=>`<button class="kpi ${x[2]}" data-k="w${i}"><div class="l">${x[0]}</div><div class="n">${x[1]}</div></button>`).join('')}</div>`;
@@ -1631,20 +1635,23 @@ function invoiceBuilder(pre){
   let st={clientId:pre.clientId||'',lines:[],exp:new Set(pre.expenseIds||[]),showAll:false,discountAmt:0,discountPct:0};
   const addTaskLine=t=>{if(st.lines.some(l=>l.taskId===t.id))return;st.lines.push({taskId:t.id,desc:(st.clientId&&t.clientId!==st.clientId?cName(t.clientId)+' – ':'')+t.title+(t.period?' – '+t.period:'')+(t.scope&&wtDef(t.scope).inv?' ('+wtDef(t.scope).inv+')':'')+((t.subs||[]).length?' incl. '+t.subs.map(x=>x.title+(x.period?' – '+x.period:'')).join(', '):''),sac:S.defaultSac||'9982',amount:Number(t.fees)||0})};
   if(pre.taskIds)pre.taskIds.forEach(id=>{const t=D.tasks.find(x=>x.id===id);if(t)addTaskLine(t)});
-  const m=modal('New invoice',`<div id="ivb"></div>`,`<span class="sm mut">Invoice number is allotted automatically on saving (${esc(S.invoicePrefix||'INV')}/${fyLbl(fyStart())}/…)</span><span class="grow"></span><button class="btn" data-x>Cancel</button><button class="btn pri" id="ivGo">Issue invoice</button>`,'wide');
+  const ME=pre.memoEdit||null,MEMO=!!(pre.memo||ME);
+  if(ME){st.clientId=ME.clientId;st.lines=(ME.lines||[]).map(l=>Object.assign({},l));st.exp=new Set(ME.expenseIds||[]);st.discountAmt=Number(ME.discountAmt||0);st.discountPct=Number(ME.discountPct||0)}
+  const held=memoHeld(ME?ME.id:'');
+  const m=modal(ME?'Change memo bill '+esc(ME.number):MEMO?'New memo bill (pro-forma)':'New invoice',`${MEMO?'<div class="note" style="margin-top:0;border-color:#e8d9a8;background:#fff8e6">A memo bill is <b>not a tax invoice</b>. It is not counted in outstanding, GST registers, GSTR-1 or Tally. Convert it to a tax invoice when the final bill is due; any advance received against it is adjusted automatically.</div>':''}<div id="ivb"></div>`,`<span class="sm mut">${MEMO?(ME?'Memo number stays '+esc(ME.number):'Memo number is allotted on saving ('+esc(S.memoPrefix||'MEMO')+'/'+fyLbl(fyStart())+'/…)'):'Invoice number is allotted automatically on saving ('+esc(S.invoicePrefix||'INV')+'/'+fyLbl(fyStart())+'/…)'}</span><span class="grow"></span><button class="btn" data-x>Cancel</button><button class="btn pri" id="ivGo">${ME?'Save changes':MEMO?'Issue memo bill':'Issue invoice'}</button>`,'wide');
   const draw=()=>{
     const c=C[st.clientId];
     const mine=t=>c&&(c.isConsultant?billsTo(t,c.id):t.clientId===c.id);
-    const tasks=c?D.tasks.filter(t=>mine(t)&&!t.invoiceId&&t.billable!==false&&(st.showAll||isDone(t))).sort((a,b)=>cName(a.clientId).localeCompare(cName(b.clientId))||sortTasks(a,b)):[];
-    const exps=c?D.expenses.filter(e=>(e.clientId===c.id||(c.isConsultant&&C[e.clientId]&&C[e.clientId].consultantId===c.id&&C[e.clientId].billTo==='consultant'))&&!e.invoiceId&&e.recoverable!==false).sort((a,b)=>a.date<b.date?-1:1):[];
+    const tasks=c?D.tasks.filter(t=>mine(t)&&!t.invoiceId&&!held.t.has(t.id)&&t.billable!==false&&(st.showAll||isDone(t)||st.lines.some(l=>l.taskId===t.id))).sort((a,b)=>cName(a.clientId).localeCompare(cName(b.clientId))||sortTasks(a,b)):[];
+    const exps=c?D.expenses.filter(e=>(e.clientId===c.id||(c.isConsultant&&C[e.clientId]&&C[e.clientId].consultantId===c.id&&C[e.clientId].billTo==='consultant'))&&!e.invoiceId&&!held.e.has(e.id)&&e.recoverable!==false).sort((a,b)=>a.date<b.date?-1:1):[];
     const redirect=c&&!c.isConsultant&&c.consultantId&&c.billTo==='consultant';
     const pos=$('#ivPos')?$('#ivPos').value:(c&&c.stateCode)||firmSt;
     $('#ivb').innerHTML=`<div class="f three">
       <label>Client *<select id="ivC">${opts([['','— Select client —'],...activeClients().map(x=>[x.id,x.name])],st.clientId)}</select></label>
-      <label>Invoice date<input type="date" id="ivD" value="${$('#ivD')?$('#ivD').value:today()}"></label>
-      <label>Due date<input type="date" id="ivDue" value="${$('#ivDue')?$('#ivDue').value:addDays(today(),S.paymentTermsDays||15)}"></label>
-      <label>Place of supply<select id="ivPos">${opts(Object.entries(STATES).map(([k,n])=>[k,k+' – '+n]),c&&!$('#ivPos')?c.stateCode||firmSt:pos)}</select></label>
-      <label class="s2" style="grid-column:span 2">Note printed on the invoice (client will see it – optional)<input id="ivN" value="${esc($('#ivN')?$('#ivN').value:'')}" placeholder="e.g. Professional services for FY 2025-26"></label></div>
+      <label>${MEMO?'Memo date':'Invoice date'}<input type="date" id="ivD" value="${$('#ivD')?$('#ivD').value:(ME?ME.date:today())}"></label>
+      <label ${MEMO?'style="display:none"':''}>Due date<input type="date" id="ivDue" value="${$('#ivDue')?$('#ivDue').value:addDays(today(),S.paymentTermsDays||15)}"></label>
+      <label>Place of supply<select id="ivPos">${opts(Object.entries(STATES).map(([k,n])=>[k,k+' – '+n]),ME&&!$('#ivPos')?ME.placeOfSupply:c&&!$('#ivPos')?c.stateCode||firmSt:pos)}</select></label>
+      <label class="s2" style="grid-column:span 2">Note printed on the ${MEMO?'memo bill':'invoice'} (client will see it – optional)<input id="ivN" value="${esc($('#ivN')?$('#ivN').value:(ME?ME.narration||'':''))}" placeholder="e.g. Professional services for FY 2025-26"></label></div>
       ${redirect?`<div class="note" style="border-color:#e0c8ff;background:var(--purpleSoft);color:var(--purple)">This client’s work is billed to the consultant <b>${esc(cName(c.consultantId))}</b>. <button class="btn sm" id="ivSw">Switch to ${esc(cName(c.consultantId))}</button></div>`:''}
       ${c&&c.isConsultant?`<div class="note" style="border-color:#e0c8ff;background:var(--purpleSoft)"><b>Consultant invoice</b> – unbilled work of clients received through ${esc(c.name)} and billed to the consultant is listed below; each line names the end client. Clients set to “Bill to: client” are invoiced directly.${c.feeTerms?'<br>Fee arrangement: <b>'+esc(c.feeTerms)+'</b>':''}</div>`:''}
       ${c?`<div class="note">${esc(c.name)} · ${esc(c.gstin||'Unregistered')} · ${esc([c.address,c.city,c.pincode].filter(Boolean).join(', ')||'Address not set — add it in the client master')}</div>`:''}
@@ -1679,7 +1686,7 @@ function invoiceBuilder(pre){
     let cg=0,sg=0,ig=0;if(gstOn()){if(pos===firmSt){cg=r2(taxable*rate/200);sg=cg}else ig=r2(taxable*rate/100)}
     const re=r2(D.expenses.filter(e=>st.exp.has(e.id)).reduce((a,e)=>a+e.amount,0));const g=taxable+cg+sg+ig+re,tot=Math.round(g),ro=r2(tot-g);
     el.innerHTML=`<div class="tot"><div><span>Professional fees (subtotal)</span><span>${amt(subtotal)}</span></div>${discountAmt>0?`<div><span>Discount${st.discountPct?' ('+st.discountPct+'%)':''}</span><span>− ${amt(discountAmt)}</span></div><div><span>Taxable value</span><span>${amt(taxable)}</span></div>`:''}${gstOn()?(pos===firmSt?`<div><span>CGST @ ${rate/2}%</span><span>${amt(cg)}</span></div><div><span>SGST @ ${rate/2}%</span><span>${amt(sg)}</span></div>`:`<div><span>IGST @ ${rate}%</span><span>${amt(ig)}</span></div>`):'<div class="mut sm"><span>GST not charged — firm GSTIN not set in Firm settings</span></div>'}
-     <div><span>Reimbursements (pure agent)</span><span>${amt(re)}</span></div><div><span>Round off</span><span>${amt(ro)}</span></div><div class="gt"><span>Invoice total</span><span>${inr(tot)}</span></div><div class="sm mut" style="display:block;text-align:right">Rupees ${words(tot)} only</div>${gstOn()?'':`<div class="sm" style="display:block;text-align:right;color:var(--amber)">GST not charged – ${gstReg()?'invoice date is before GST registration ('+fD(S.gstRegDate)+')':'firm is not registered under GST'}</div>`}</div>`;
+     <div><span>Reimbursements (pure agent)</span><span>${amt(re)}</span></div><div><span>Round off</span><span>${amt(ro)}</span></div><div class="gt"><span>${MEMO?'Memo total':'Invoice total'}</span><span>${inr(tot)}</span></div><div class="sm mut" style="display:block;text-align:right">Rupees ${words(tot)} only</div>${gstOn()?'':`<div class="sm" style="display:block;text-align:right;color:var(--amber)">GST not charged – ${gstReg()?'invoice date is before GST registration ('+fD(S.gstRegDate)+')':'firm is not registered under GST'}</div>`}</div>`;
   };
   draw();
   m.querySelector('#ivGo').onclick=async()=>{
@@ -1687,7 +1694,9 @@ function invoiceBuilder(pre){
     const lines=st.lines.filter(l=>String(l.desc).trim()&&Number(l.amount)!==0);
     if(st.lines.some(l=>!String(l.desc).trim()&&Number(l.amount))){toast('A fee line has an amount but no description',true);return}
     if(!lines.length&&!st.exp.size){toast('Add a fee line or select a reimbursement',true);return}
-    const b=m.querySelector('#ivGo');b.disabled=true;b.textContent='Issuing…';
+    const b=m.querySelector('#ivGo');b.disabled=true;b.textContent='Saving…';
+    if(MEMO){const d=await run('memoSave',{id:ME?ME.id:'',clientId:st.clientId,date:$('#ivD').value,placeOfSupply:$('#ivPos').value,narration:$('#ivN').value,lines,expenseIds:[...st.exp],discountAmt:st.discountAmt||0,discountPct:st.discountPct||0});
+      b.disabled=false;b.textContent=ME?'Save changes':'Issue memo bill';if(d&&d.info&&d.info.id){toast('Memo bill '+d.info.number+(ME?' saved':' issued'));memoView(d.info.id)}return}
     const d=await run('createInvoice',{clientId:st.clientId,date:$('#ivD').value,dueDate:$('#ivDue').value,placeOfSupply:$('#ivPos').value,narration:$('#ivN').value,lines,expenseIds:[...st.exp],discountAmt:st.discountAmt||0,discountPct:st.discountPct||0});
     b.disabled=false;b.textContent='Issue invoice';
     if(d&&d.info&&d.info.id){toast('Invoice '+d.info.number+' issued');invoiceView(d.info.id)}
@@ -1714,30 +1723,32 @@ function invoiceDoc(i){
   const pos=`${esc(STATES[i.placeOfSupply]||'')} (${esc(i.placeOfSupply)})`,reg=gstReg();
   const note=gst?'':(!reg?'The supplier is not registered under GST. GST is not charged on this invoice.':`The supplier is registered under GST with effect from ${fD(S.gstRegDate)}. GST is not charged as this invoice is dated earlier.`);
   const T=(l,v,cls='')=>`<tr class="${cls}"><td>${l}</td><td>${v}</td></tr>`;
-  const qrAmt=i.status==='Cancelled'?0:(i.balance!=null?i.balance:i.total);
+  const qrAmt=i.status==='Cancelled'?0:(i.balance!=null?i.balance:i.total),MM=!!i._memo;
+  const adv=MM?[]:(D.receipts||[]).filter(r=>r.invoiceId===i.id&&r.memoId),advT=adv.reduce((a,r)=>a+r.amount+r.tds,0);
+  const advRows=MM?(i.paid>0.5?T('Less: advance received','('+amt(i.paid)+')')+T('Balance payable','₹ '+amt(i.balance),'gt'):''):(advT>0.5?adv.map(r=>T('Less: advance received ('+esc(r.number)+', '+fD(r.date)+')','('+amt(r.amount+r.tds)+')')).join('')+T('Balance after advance','₹ '+amt(i.total-advT),'gt'):'');
   return `<div class="doc inv">${i.status==='Cancelled'?'<div class="wm">CANCELLED</div>':''}
-   <div class="dh">${firmBlock({gst})}<div class="dt"><div class="ttl">${gst?'TAX INVOICE':'INVOICE'}</div><div class="small">Original for recipient</div>
-    <table class="dmeta"><tr><td>Invoice no.</td><td><b>${esc(i.number)}</b></td></tr><tr><td>Invoice date</td><td>${fD(i.date)}</td></tr><tr><td>Due date</td><td>${fD(i.dueDate)}</td></tr></table></div></div>
-   <div class="two"><div class="box"><div class="lbl">Billed to</div><b style="font-size:13.5px">${esc(i.clientName)}</b>${i.clientTradeName?`<div>Trade name: ${esc(i.clientTradeName)}</div>`:''}${i.clientAddress?`<div>${esc(i.clientAddress)}</div>`:''}${i.clientGstin?`<div>GSTIN: <b>${esc(i.clientGstin)}</b></div>`:''}${c.pan?`<div>PAN: ${esc(c.pan)}</div>`:''}</div>
+   <div class="dh">${firmBlock({gst})}<div class="dt"><div class="ttl">${MM?'MEMO BILL / PRO-FORMA':gst?'TAX INVOICE':'INVOICE'}</div><div class="small">${MM?'<b>Not a tax invoice</b>':'Original for recipient'}</div>
+    <table class="dmeta">${MM?`<tr><td>Memo no.</td><td><b>${esc(i.number)}</b></td></tr><tr><td>Memo date</td><td>${fD(i.date)}</td></tr>`:`<tr><td>Invoice no.</td><td><b>${esc(i.number)}</b></td></tr><tr><td>Invoice date</td><td>${fD(i.date)}</td></tr><tr><td>Due date</td><td>${fD(i.dueDate)}</td></tr>`}</table></div></div>
+   <div class="two"><div class="box"><div class="lbl">Billed to</div><b style="font-size:13.5px">${esc(i.clientName)}</b>${i.clientTradeName?`<div>Trade name: ${esc(i.clientTradeName)}</div>`:''}${i.clientAddress?`<div>${esc(i.clientAddress)}</div>`:''}${i.clientGstin?`<div>GSTIN: <b>${esc(i.clientGstin)}</b></div>`:''}${(c.pan||i.clientPan)?`<div>PAN: ${esc(c.pan||i.clientPan)}</div>`:''}</div>
     <div class="box"><div class="lbl">Supply details</div><table class="meta">${T('Place of supply',pos)}${T('Nature of supply','Professional services')}${gst?T('GST','@ '+rate+'% · '+(intra?'CGST + SGST':'IGST'))+T('Reverse charge','No'):T('GST','Not applicable')}</table></div></div>
    ${i.narration?`<div style="margin:2px 0 6px"><i>${esc(i.narration)}</i></div>`:''}
    ${i.lines.length?`<table class="lt"><thead><tr><th style="width:34px">#</th><th>Description of services</th><th style="width:80px">SAC</th><th style="width:130px;text-align:right">Amount (₹)</th></tr></thead><tbody>${i.lines.map((l,n)=>`<tr><td>${n+1}</td><td>${esc(l.desc)}</td><td>${esc(l.sac)}</td><td style="text-align:right">${amt(l.amount)}</td></tr>`).join('')}</tbody></table>`:''}
    ${i.expenseLines.length?`<div style="margin-top:8px"><b>Reimbursement of expenses incurred on your behalf</b> <span class="small">(at actuals${gst?'; as pure agent – not part of the value of taxable supply, Rule 33, CGST Rules, 2017':''})</span></div>
     <table><thead><tr><th style="width:34px">#</th><th style="width:95px">Date</th><th>Particulars</th><th style="width:130px;text-align:right">Amount (₹)</th></tr></thead><tbody>${i.expenseLines.map((x,n)=>`<tr><td>${n+1}</td><td>${fD(x.date)}</td><td>${esc(x.desc)}</td><td style="text-align:right">${amt(x.amount)}</td></tr>`).join('')}</tbody></table>`:''}
    <div class="sumg"><div><div class="lbl">Amount in words</div><div><b>Rupees ${words(i.total)} Only</b></div>${note?`<div class="gstnote">${note}</div>`:''}</div>
-    <table class="totals"><tbody>${i.discountAmt>0?T('Professional fees (subtotal)',amt(i.subtotal))+T('Discount'+(i.discountPct?' ('+i.discountPct+'%)':''),'− '+amt(i.discountAmt)):''}${i.lines.length?T(gst?'Taxable value':'Professional fees',amt(i.taxable)):''}${gst?(intra?T('CGST @ '+rate/2+'%',amt(i.cgst))+T('SGST @ '+rate/2+'%',amt(i.sgst)):T('IGST @ '+rate+'%',amt(i.igst))):''}${i.expenseLines.length?T('Reimbursements',amt(i.reimbTotal)):''}${i.roundOff?T('Round off',amt(i.roundOff)):''}${T('Invoice total','₹ '+amt(i.total),'gt')}</tbody></table></div>
-   <div class="two" style="margin-top:16px"><div class="box"><div class="lbl">Payment details</div><div class="pay"><div class="small" style="flex:1;line-height:1.6">${payLines()||'—'}<br><span style="color:#555">Please quote the invoice number with your payment.</span></div>${upiQr(qrAmt,'Invoice '+i.number)}</div></div>
+    <table class="totals"><tbody>${i.discountAmt>0?T('Professional fees (subtotal)',amt(i.subtotal))+T('Discount'+(i.discountPct?' ('+i.discountPct+'%)':''),'− '+amt(i.discountAmt)):''}${i.lines.length?T(gst?'Taxable value':'Professional fees',amt(i.taxable)):''}${gst?(intra?T('CGST @ '+rate/2+'%',amt(i.cgst))+T('SGST @ '+rate/2+'%',amt(i.sgst)):T('IGST @ '+rate+'%',amt(i.igst))):''}${i.expenseLines.length?T('Reimbursements',amt(i.reimbTotal)):''}${i.roundOff?T('Round off',amt(i.roundOff)):''}${T(MM?'Memo total':'Invoice total','₹ '+amt(i.total),'gt')}${advRows}</tbody></table></div>
+   <div class="two" style="margin-top:16px"><div class="box"><div class="lbl">Payment details</div><div class="pay"><div class="small" style="flex:1;line-height:1.6">${payLines()||'—'}<br><span style="color:#555">Please quote the ${MM?'memo':'invoice'} number with your payment.</span></div>${upiQr(qrAmt,(MM?'Memo ':'Invoice ')+i.number)}</div></div>
     <div class="box"><div class="lbl">Terms &amp; conditions</div><div class="small" style="line-height:1.6">${esc(S.invoiceTerms||'').replace(/\n/g,'<br>')}</div></div></div>
    ${sigBlock()}
    ${i.status==='Cancelled'?`<div class="small" style="color:#b42318;margin-top:10px">Cancelled: ${esc(i.cancelReason||'')}</div>`:''}
-   <div class="foot">${S.firmCity?'Subject to '+esc(S.firmCity)+' jurisdiction · ':''}This is a computer-generated invoice.</div></div>`;
+   <div class="foot">${S.firmCity?'Subject to '+esc(S.firmCity)+' jurisdiction · ':''}${MM?'This memo bill is not a tax invoice. A tax invoice will be issued on completion / on receipt of payment, as applicable.':'This is a computer-generated invoice.'}</div></div>`;
 }
 function printDoc(html){$('#printArea').innerHTML=html;setTimeout(()=>window.print(),60)}
 function invoiceView(id){
   const i=IV[id];if(!i){toast('Invoice not found',true);return}
   const rc=D.receipts.filter(r=>r.invoiceId===i.id),cns=D.creditNotes.filter(c=>c.invoiceId===i.id),cl=C[i.clientId]||{};
   const isOp=i.status==='Opening';
-  const m=modal(`${isOp?'Opening balance':'Invoice'} ${esc(i.number)} ${payPill(i)}`,`${isOp?`<div class="note" style="margin-top:0">Brought forward from the old system on import. ${esc(i.lines[0]&&i.lines[0].desc||'')}<br>Client: <b>${esc(i.clientName)}</b> · Invoice date ${fD(i.date)} · Due ${fD(i.dueDate)} · Outstanding at go-live <b>${inr(i.total)}</b> · Balance now <b>${inr(i.balance)}</b>${i.narration?'<br>'+esc(i.narration):''}</div>`:invoiceDoc(i)}${rc.length?`<div class="sub"><h4>Receipts against this invoice</h4><table class="t"><tbody>${rc.map(r=>`<tr class="click" data-r="${r.id}"><td>${esc(r.number)}</td><td>${fD(r.date)}</td><td>${esc(r.mode)} ${esc(r.reference)}</td><td class="num">${amt(r.amount)}</td><td class="num">${r.tds?'TDS '+amt(r.tds):''}</td><td class="num">${r.writeOff?'W/off '+amt(r.writeOff):''}</td></tr>`).join('')}</tbody></table></div>`:''}${cns.length?`<div class="sub"><h4>Credit notes</h4><table class="t"><tbody>${cns.map(c=>`<tr class="click" data-cn="${c.id}"><td>${esc(c.number)}</td><td>${fD(c.date)}</td><td>${esc(c.reason)}</td><td class="num">${amt(c.total)}</td></tr>`).join('')}</tbody></table></div>`:''}`,
+  const m=modal(`${isOp?'Opening balance':'Invoice'} ${esc(i.number)} ${payPill(i)}`,`${isOp?`<div class="note" style="margin-top:0">Brought forward from the old system on import. ${esc(i.lines[0]&&i.lines[0].desc||'')}<br>Client: <b>${esc(i.clientName)}</b> · Invoice date ${fD(i.date)} · Due ${fD(i.dueDate)} · Outstanding at go-live <b>${inr(i.total)}</b> · Balance now <b>${inr(i.balance)}</b>${i.narration?'<br>'+esc(i.narration):''}</div>`:(((D.memos||[]).find(x=>x.invoiceId===i.id)?`<div class="note" style="margin-top:0">Made from memo bill <b>${esc((D.memos||[]).find(x=>x.invoiceId===i.id).number)}</b>. Advance received against the memo is adjusted below.</div>`:'')+invoiceDoc(i))}${rc.length?`<div class="sub"><h4>Receipts against this invoice</h4><table class="t"><tbody>${rc.map(r=>`<tr class="click" data-r="${r.id}"><td>${esc(r.number)}</td><td>${fD(r.date)}</td><td>${esc(r.mode)} ${esc(r.reference)}</td><td class="num">${amt(r.amount)}</td><td class="num">${r.tds?'TDS '+amt(r.tds):''}</td><td class="num">${r.writeOff?'W/off '+amt(r.writeOff):''}</td></tr>`).join('')}</tbody></table></div>`:''}${cns.length?`<div class="sub"><h4>Credit notes</h4><table class="t"><tbody>${cns.map(c=>`<tr class="click" data-cn="${c.id}"><td>${esc(c.number)}</td><td>${fD(c.date)}</td><td>${esc(c.reason)}</td><td class="num">${amt(c.total)}</td></tr>`).join('')}</tbody></table></div>`:''}`,
     `${can('invCancel')&&i.status!=='Cancelled'?'<button class="btn dan" id="ivX">Cancel invoice</button>':''}<span class="grow"></span><span class="sm mut">Balance: <b>${inr(i.balance)}</b></span>${i.status!=='Cancelled'&&i.balance>0.5?waBtn(cl.phone,invoiceReminder(i),'Payment reminder'):''}${can('billEdit')&&i.status!=='Cancelled'&&i.balance>0.5?(isOp?'':'<button class="btn" id="ivCn">Credit note</button>')+'<button class="btn teal" id="ivR">Record receipt</button>':''}${isOp?'':'<button class="btn pri" id="ivP">Print / Save PDF</button>'}`,'wide');
   const cnb=m.querySelector('#ivCn');if(cnb)cnb.onclick=()=>creditNoteModal(i);
   $$('[data-cn]',m).forEach(t=>t.onclick=()=>creditNoteView(t.dataset.cn));
@@ -1745,6 +1756,58 @@ function invoiceView(id){
   const r=m.querySelector('#ivR');if(r)r.onclick=()=>receiptModal({invoiceId:i.id});
   const x=m.querySelector('#ivX');if(x)x.onclick=async()=>{const why=await promptBox('Cancel invoice '+i.number,'Reason for cancellation (kept in audit trail)','Cancel invoice');if(why){const d=await run('cancelInvoice',{id:i.id,reason:why},'Invoice cancelled');if(d)invoiceView(i.id)}else invoiceView(i.id)};
   $$('[data-r]',m).forEach(t=>t.onclick=()=>receiptView(t.dataset.r));
+}
+
+
+/* ======================= MEMO BILLS (pro-forma, not a tax invoice) v10.45 ======================= */
+function memoPaidNC(){return (D.memos||[]).filter(m=>m.status==='Open'&&m.paid>0.5).map(m=>{const f=(D.receipts||[]).filter(r=>r.memoId===m.id).map(r=>r.date).sort()[0]||m.date;return Object.assign({},m,{firstPaid:f,daysPaid:Math.max(0,-days(f))})}).sort((a,b)=>b.daysPaid-a.daysPaid)}
+function memoNCBar(){const L=memoPaidNC();if(!L.length)return '';const adv=L.reduce((a,m)=>a+m.paid,0);
+  return `<div class="note" id="mNC" style="margin-top:0;border-color:#e8c46a;background:#fff6dd;color:#7a5200;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span style="flex:1">⚠ <b>${L.length} memo bill${L.length>1?'s have':' has'} payment received but no tax invoice yet</b> · advance ${inr(adv)} · oldest ${L[0].daysPaid} day${L[0].daysPaid===1?'':'s'}. Check the time of supply under GST and issue the tax invoice.</span><button class="btn sm" id="mNCgo">Show them</button></div>`}
+function memoHeld(exceptId){const t=new Set(),e=new Set();(D.memos||[]).forEach(m=>{if(m.status!=='Open'||m.id===exceptId)return;(m.lines||[]).forEach(l=>{if(l.taskId)t.add(l.taskId)});(m.expenseIds||[]).forEach(x=>e.add(x))});return {t,e}}
+function memoPill(m){if(m.status==='Converted')return pill('Converted','p-green');if(m.status==='Cancelled')return pill('Cancelled','p-red');return m.paid>0.5?pill(m.balance<=0.5?'Fully paid · to convert':'Part paid','p-blue'):pill('Open','p-amber')}
+let MF={q:'',st:'Open',client:''};
+document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('a.att[href="#memos"]');if(a)MF.st='PaidNC'},true);
+VIEWS.memos={
+  mount(el){
+    el.innerHTML=`<div class="bar"><input type="search" id="mq" placeholder="Search memo no., client, invoice no.…" value="${esc(MF.q)}"><select id="mst">${opts([['','All statuses'],['Open','Open'],['PaidNC','Paid – not converted'],['Converted','Converted'],['Cancelled','Cancelled']],MF.st)}</select><select id="mc">${opts([['','All clients'],...activeClients().map(c=>[c.id,c.name])],MF.client)}</select><span class="grow"></span>${can('billEdit')?'<button class="btn pri" id="mnew">+ New memo bill</button>':''}</div>
+    ${memoNCBar()}<div class="note" style="margin-top:0">Memo bills (pro-forma) are <b>not tax invoices</b> and are not counted in outstanding, GST registers or exports. Advances received against them are adjusted when you convert them to a tax invoice.</div>
+    <div class="tw"><table class="t" style="min-width:980px"><thead><tr><th>Memo no.</th><th>Date</th><th>Billed to</th><th class="num">Memo total</th><th class="num">Advance received</th><th class="num">Balance</th><th>Status</th><th>Tax invoice</th></tr></thead><tbody id="mb"></tbody><tfoot id="mf"></tfoot></table><div id="me" class="empty hidden"></div></div>`;
+    $('#mq').oninput=e=>{MF.q=e.target.value;this.update()};$('#mst').onchange=e=>{MF.st=e.target.value;this.update()};$('#mc').onchange=e=>{MF.client=e.target.value;this.update()};
+    const n=$('#mnew');if(n)n.onclick=()=>invoiceBuilder({memo:true,clientId:MF.client||''});
+    const ng=$('#mNCgo');if(ng)ng.onclick=()=>{MF.st='PaidNC';$('#mst').value='PaidNC';this.update()};
+  },
+  rows(){const q=MF.q.trim().toLowerCase();const PN=new Map(memoPaidNC().map(m=>[m.id,m.daysPaid]));this._pn=PN;return (D.memos||[]).filter(m=>(!MF.st||(MF.st==='PaidNC'?PN.has(m.id):m.status===MF.st))&&(!MF.client||m.clientId===MF.client)&&(!q||[m.number,m.clientName,m.invoiceNo].join(' ').toLowerCase().includes(q))).sort((a,b)=>a.date===b.date?b.seq-a.seq:(a.date<b.date?1:-1))},
+  update(){
+    const rows=this.rows(),op=rows.filter(m=>m.status==='Open'),s=k=>op.reduce((a,m)=>a+Number(m[k]||0),0);
+    $('#mb').innerHTML=rows.map(m=>`<tr class="click ${m.status==='Cancelled'?'dim':''}" data-id="${m.id}"><td><span class="lnk">${esc(m.number)}</span></td><td>${fD(m.date)}</td><td>${esc(m.clientName)}</td><td class="num"><b>${amt(m.total)}</b></td><td class="num">${m.paid?amt(m.paid):''}</td><td class="num">${m.status==='Open'?amt(m.balance):''}</td><td>${memoPill(m)}${this._pn&&this._pn.has(m.id)?`<div class="sm" style="color:#a16207">Paid ${this._pn.get(m.id)} day${this._pn.get(m.id)===1?'':'s'} ago – tax invoice due</div>`:''}</td><td>${m.invoiceNo?esc(m.invoiceNo):''}</td></tr>`).join('');
+    $('#mf').innerHTML=op.length?`<tr><td colspan="3">Open memo bills · ${op.length}</td><td class="num">${amt(s('total'))}</td><td class="num">${amt(s('paid'))}</td><td class="num">${amt(s('balance'))}</td><td colspan="2"></td></tr>`:'';
+    $('#me').textContent=(D.memos||[]).length?'No memo bills match.':'No memo bills yet.';$('#me').classList.toggle('hidden',rows.length>0);
+    $$('#mb tr').forEach(r=>r.onclick=()=>memoView(r.dataset.id));
+  }
+};
+function memoReminder(m){const S=D.settings;return `Dear ${m.clientName},\n\nPlease find our memo bill ${m.number} dated ${fD(m.date)} for ₹ ${amt(m.total)}${m.paid>0.5?` (advance received ₹ ${amt(m.paid)}, balance ₹ ${amt(m.balance)})`:''}. This is a pro-forma bill; the tax invoice will follow.\n\n${payLines().replace(/<br>/g,'\n').replace(/<[^>]+>/g,'')}\n\nRegards,\n${S.firmName||DEFAULT_FIRM}`}
+function memoView(id){
+  const m=(D.memos||[]).find(x=>x.id===id);if(!m){toast('Memo bill not found',true);return}
+  const cl=C[m.clientId]||{},doc=Object.assign({},m,{_memo:true,dueDate:'',expenseLines:m.expenseLines||[],lines:m.lines||[],clientAddress:m.clientAddress||[cl.address,cl.city,cl.pincode].filter(Boolean).join(', '),clientGstin:m.clientGstin||cl.gstin||'',clientTradeName:m.clientTradeName||cl.tradeName||''});
+  const rc=(D.receipts||[]).filter(r=>r.memoId===m.id),open=m.status==='Open',paid=m.paid>0.5;
+  const md=modal(`Memo bill ${esc(m.number)} ${memoPill(m)}`,`${m.status==='Converted'?`<div class="note" style="margin-top:0">Converted to tax invoice <b>${esc(m.invoiceNo)}</b> on ${fD(m.convertedOn)}. <button class="btn sm" id="mInv">Open invoice</button></div>`:''}${m.status==='Cancelled'?`<div class="note" style="margin-top:0;color:#b42318">Cancelled: ${esc(m.cancelReason||'')}</div>`:''}${open&&paid?'<div class="note" style="margin-top:0">A payment has been received, so this memo is locked. To change it, delete the receipt first.</div>':''}${invoiceDoc(doc)}
+    ${rc.length?`<div class="sub"><h4>Advance received against this memo</h4><table class="t"><tbody>${rc.map(r=>`<tr class="click" data-r="${r.id}"><td>${esc(r.number)}</td><td>${fD(r.date)}</td><td>${esc(r.mode)} ${esc(r.reference)}</td><td class="num">${amt(r.amount)}</td><td class="num">${r.tds?'TDS '+amt(r.tds):''}</td><td>${r.invoiceId?'Adjusted in '+esc(r.invoiceNo):''}</td></tr>`).join('')}</tbody></table></div>`:''}`,
+    `${open&&can('invCancel')&&!paid?'<button class="btn dan" id="mX">Cancel memo</button>':''}${open&&can('billEdit')&&!paid?'<button class="btn" id="mE">Change</button>':''}<span class="grow"></span>${open?waBtn(cl.phone,memoReminder(m),'Send on WhatsApp'):''}${open&&can('billEdit')&&m.balance>0.5?'<button class="btn" id="mR">Record advance received</button>':''}<button class="btn" id="mP">Print / Save PDF</button>${open&&can('billEdit')?'<button class="btn pri" id="mC">Convert to tax invoice</button>':''}`,'wide');
+  md.querySelector('#mP').onclick=()=>printDoc(invoiceDoc(doc));
+  const g=(k,f)=>{const b=md.querySelector(k);if(b)b.onclick=f};
+  g('#mInv',()=>invoiceView(m.invoiceId));g('#mE',()=>invoiceBuilder({memoEdit:m}));g('#mR',()=>receiptModal({memoId:m.id}));g('#mC',()=>memoConvertModal(m));
+  g('#mX',async()=>{const why=await promptBox('Cancel memo bill '+m.number,'Reason for cancellation (kept in audit trail)','Cancel memo');if(why){const d=await run('memoCancel',{id:m.id,reason:why},'Memo bill cancelled');if(d)memoView(m.id)}else memoView(m.id)});
+  $$('[data-r]',md).forEach(t=>t.onclick=()=>receiptView(t.dataset.r));
+}
+function memoConvertModal(m){
+  const S=D.settings,md=modal('Convert memo '+esc(m.number)+' to tax invoice',`<div class="f">
+    <label>Invoice date<input type="date" id="mcD" value="${today()}"></label>
+    <label>Due date<input type="date" id="mcDue" value="${addDays(today(),S.paymentTermsDays||15)}"></label></div>
+    <div class="note">The next number of your invoice series (${esc(S.invoicePrefix||'INV')}/${fyLbl(fyStart())}/…) is used. The memo's lines, discount and reimbursements are copied, and GST is worked out on the invoice date.${m.paid>0.5?`<br>Advance received <b>${inr(m.paid)}</b> is adjusted against the invoice.`:''}<br>Check the time of supply and tax rules on the official CBIC site before choosing the invoice date.</div>`,
+    `<span class="grow"></span><button class="btn" data-x>Cancel</button><button class="btn pri" id="mcGo">Issue tax invoice</button>`);
+  md.querySelector('#mcGo').onclick=async()=>{const b=md.querySelector('#mcGo');b.disabled=true;b.textContent='Issuing…';
+    const d=await run('memoConvert',{id:m.id,date:$('#mcD').value,dueDate:$('#mcDue').value});b.disabled=false;b.textContent='Issue tax invoice';
+    if(d&&d.info&&d.info.id){toast('Tax invoice '+d.info.number+' issued from memo '+m.number+(d.info.totalChanged?' – total differs from the memo (GST on invoice date)':''));invoiceView(d.info.id)}};
 }
 
 /* ======================= RECEIPTS ======================= */
@@ -1772,7 +1835,8 @@ VIEWS.receipts={
 };
 const rcRows=rows=>[['Receipt no.','Date','Client','Against invoice','Mode','Reference','Amount received','TDS deducted','Write-off','Narration'],...rows.map(r=>[r.number,r.date,cName(r.clientId),r.invoiceNo,r.mode,r.reference,r.amount,r.tds,r.writeOff,r.narration])];
 function receiptModal(pre){
-  const inv0=pre.invoiceId?IV[pre.invoiceId]:null;let cid=inv0?inv0.clientId:(pre.clientId||'');
+  const inv0=pre.invoiceId?IV[pre.invoiceId]:null,mm0=pre.memoId?(D.memos||[]).find(x=>x.id===pre.memoId):null;let cid=inv0?inv0.clientId:mm0?mm0.clientId:(pre.clientId||'');
+  const MO=v=>String(v||'').startsWith('m:')?(D.memos||[]).find(x=>x.id===String(v).slice(2)):null;
   const m=modal('Record receipt',`<div class="f" id="rcf">
    <label>Client *<select id="rcC">${opts([['','— Select —'],...activeClients().map(c=>[c.id,c.name])],cid)}</select></label>
    <label>Against invoice<select id="rcI"></select></label>
@@ -1785,27 +1849,34 @@ function receiptModal(pre){
    <label class="s2">Narration<input id="rcN" placeholder="Optional"></label></div><div class="note" id="rcInfo"></div>`,
    `<span class="grow"></span><button class="btn" data-x>Cancel</button><button class="btn pri" id="rcGo">Save receipt</button>`);
   const fillInv=sel=>{const open=D.invoices.filter(i=>i.clientId===$('#rcC').value&&i.status!=='Cancelled'&&i.balance>0.5).sort((a,b)=>a.date<b.date?-1:1);
-    $('#rcI').innerHTML=opts([['','On account / advance (no invoice)'],...open.map(i=>[i.id,`${i.number} · ${fD(i.date)} · balance ${inr(i.balance)}`])],sel||'');info()};
-  const info=()=>{const i=IV[$('#rcI').value];if(i&&!$('#rcA').dataset.touched)$('#rcA').value=r2(i.balance);
+    const om=(D.memos||[]).filter(x=>x.clientId===$('#rcC').value&&x.status==='Open'&&x.balance>0.5);
+    $('#rcI').innerHTML=opts([['','On account / advance (no invoice)'],...open.map(i=>[i.id,`${i.number} · ${fD(i.date)} · balance ${inr(i.balance)}`]),...om.map(x=>['m:'+x.id,`Advance against memo ${x.number} · balance ${inr(x.balance)}`])],sel||'');info()};
+  const info=()=>{const i=IV[$('#rcI').value],mo=MO($('#rcI').value);if(mo){if(!$('#rcA').dataset.touched)$('#rcA').value=r2(mo.balance);const a=+$('#rcA').value||0,t=+$('#rcT').value||0;$('#rcInfo').innerHTML=`Advance against memo bill ${esc(mo.number)} (not a tax invoice) · memo total ${inr(mo.total)} · balance ${inr(mo.balance)} · after this receipt: <b>${inr(mo.balance-a-t)}</b><br><span class="sm">It is adjusted automatically when the memo is converted to a tax invoice.</span>`;return}
+    if(i&&!$('#rcA').dataset.touched)$('#rcA').value=r2(i.balance);
     const a=+$('#rcA').value||0,t=+$('#rcT').value||0,w=+$('#rcW').value||0;
     $('#rcInfo').innerHTML=i?`Invoice ${esc(i.number)} total ${inr(i.total)} · balance ${inr(i.balance)} · after this receipt: <b>${inr(i.balance-a-t-w)}</b>`:'Unallocated receipt — it reduces the client’s outstanding but is not matched to an invoice.'};
   $('#rcC').onchange=()=>{$('#rcA').dataset.touched='';fillInv()};$('#rcI').onchange=()=>{$('#rcA').dataset.touched='';info()};
   $('#rcA').oninput=()=>{$('#rcA').dataset.touched='1';info()};$('#rcT').oninput=()=>{const i=IV[$('#rcI').value];if(i&&!$('#rcA').dataset.touched2){$('#rcA').value=r2(i.balance-(+$('#rcT').value||0)-(+$('#rcW').value||0))}info()};$('#rcW').oninput=$('#rcT').oninput;
-  fillInv(pre.invoiceId);
+  fillInv(pre.invoiceId||(mm0?'m:'+mm0.id:''));
   if(pre.payNote){const x=pre.payNote;$('#rcD').value=x.date;$('#rcM').value=PAY_MODES.includes(x.mode)?x.mode:'Other';$('#rcA').value=x.amount;$('#rcA').dataset.touched='1';$('#rcR').value=x.reference;$('#rcN').value='Reported by consultant'+(x.invoiceNos?' – towards '+x.invoiceNos:'');info();
-    const hint=document.createElement('div');hint.className='note';hint.innerHTML='Reported by <b>'+esc(x.consultantName)+'</b> for <b>'+inr(x.amount)+'</b>. Choose the bill it settles (or leave “On account”) and deduct any TDS before saving.';m.querySelector('#rcInfo').before(hint)}
+    const hint=document.createElement('div');hint.className='note';hint.innerHTML='Reported by <b>'+esc(x.consultantName)+'</b> for <b>'+inr(x.amount)+'</b>. Choose the bill it settles (or leave “On account”) and deduct any TDS before saving.';m.querySelector('#rcInfo').before(hint);
+    const hm=(D.memos||[]).find(z=>z.status==='Open'&&z.clientId===x.clientId&&x.invoiceNos&&String(x.invoiceNos).includes(z.number));if(hm){$('#rcI').value='m:'+hm.id;info()}}
   m.querySelector('#rcGo').onclick=async()=>{
-    const p={clientId:$('#rcC').value,invoiceId:$('#rcI').value,date:$('#rcD').value,mode:$('#rcM').value,amount:+$('#rcA').value||0,tds:+$('#rcT').value||0,writeOff:+$('#rcW').value||0,reference:$('#rcR').value,narration:$('#rcN').value};if(pre.payNote)p.payNoteId=pre.payNote.id;
+    const iv=$('#rcI').value,mo=MO(iv);const p={clientId:$('#rcC').value,invoiceId:mo?'':iv,memoId:mo?mo.id:'',date:$('#rcD').value,mode:$('#rcM').value,amount:+$('#rcA').value||0,tds:+$('#rcT').value||0,writeOff:+$('#rcW').value||0,reference:$('#rcR').value,narration:$('#rcN').value};if(pre.payNote)p.payNoteId=pre.payNote.id;
     if(!p.clientId){toast('Select a client',true);return}
     const b=m.querySelector('#rcGo');b.disabled=true;const d=await run('saveReceipt',p);b.disabled=false;
-    if(d&&d.info){toast('Receipt '+d.info.number+' saved');receiptView(d.info.id)}
+    if(d&&d.info){toast('Receipt '+d.info.number+' saved');
+      const mm=p.memoId&&(D.memos||[]).find(x=>x.id===p.memoId);
+      if(mm&&mm.status==='Open'&&can('billEdit')&&(D.settings.memoAskConvert||'Yes')!=='No'){const q=modal('Receipt '+esc(d.info.number)+' saved',`<p style="margin:0">${inr(p.amount+(p.tds||0))} received against memo bill <b>${esc(mm.number)}</b>${mm.balance>0.5?' (balance '+inr(mm.balance)+')':' – fully paid'}.</p><p>Issue the tax invoice for this memo now?</p><div class="note">Check the time of supply for the advance on the official CBIC site (Section 13 CGST Act, Rule 50 CGST Rules). You can turn this question off in Settings → Invoicing.</div>`,`<span class="grow"></span><button class="btn" id="mqL">Later</button><button class="btn pri" id="mqC">Convert to tax invoice</button>`);
+        q.querySelector('#mqL').onclick=()=>receiptView(d.info.id);q.querySelector('#mqC').onclick=()=>memoConvertModal(mm)}
+      else receiptView(d.info.id)}
   };
 }
 function receiptDoc(r){
   return `<div class="doc"><div class="dh">${firmBlock()}<div class="dt"><div class="ttl">RECEIPT</div></div></div>
    <table class="meta" style="margin-bottom:12px"><tr><td style="width:140px">Receipt no.</td><td><b>${esc(r.number)}</b></td></tr><tr><td>Date</td><td>${fD(r.date)}</td></tr></table>
    <p style="font-size:13.5px;line-height:1.9">Received with thanks from <b>${esc(cName(r.clientId))}</b> the sum of <b>₹ ${amt(r.amount)}</b> (Rupees ${words(r.amount)} Only)
-   by ${esc(r.mode)}${r.reference?' (ref. '+esc(r.reference)+')':''} ${r.invoiceId?'against invoice no. <b>'+esc(r.invoiceNo)+'</b>':'on account'}.</p>
+   by ${esc(r.mode)}${r.reference?' (ref. '+esc(r.reference)+')':''} ${r.invoiceId?'against invoice no. <b>'+esc(r.invoiceNo)+'</b>'+(r.memoNo?' (received as advance against memo bill '+esc(r.memoNo)+')':''):r.memoNo?'as advance against memo bill no. <b>'+esc(r.memoNo)+'</b>':'on account'}.</p>
    ${r.tds?`<p>Income-tax deducted at source by the client: <b>₹ ${amt(r.tds)}</b>. Total amount settled: <b>₹ ${amt(r.amount+r.tds+r.writeOff)}</b>.</p>`:''}
    ${r.narration?`<p>${esc(r.narration)}</p>`:''}${sigBlock()}<div class="small" style="text-align:center;margin-top:16px">This is a computer-generated receipt.</div></div>`;
 }
@@ -1911,8 +1982,9 @@ function tbl(head,body,foot,numCols=[]){
 function soaData(cid,from,to){
   const ev=[];
   D.invoices.filter(i=>i.clientId===cid&&i.status!=='Cancelled').forEach(i=>ev.push({date:i.date,part:(i.status==='Opening'?'Opening balance – invoice ':'Invoice ')+i.number,dr:i.total,cr:0}));
-  D.receipts.filter(r=>r.clientId===cid).forEach(r=>{ev.push({date:r.date,part:'Receipt '+r.number+' ('+r.mode+(r.reference?' '+r.reference:'')+')'+(r.invoiceId?' – '+r.invoiceNo:''),dr:0,cr:r.amount});if(r.tds)ev.push({date:r.date,part:'TDS deducted – '+r.number,dr:0,cr:r.tds});if(r.writeOff)ev.push({date:r.date,part:'Write-off / discount – '+r.number,dr:0,cr:r.writeOff})});
+  D.receipts.filter(r=>r.clientId===cid).forEach(r=>{ev.push({date:r.date,part:'Receipt '+r.number+' ('+r.mode+(r.reference?' '+r.reference:'')+')'+(r.invoiceId?' – '+r.invoiceNo:r.memoNo?' – advance against memo '+r.memoNo:''),dr:0,cr:r.amount});if(r.tds)ev.push({date:r.date,part:'TDS deducted – '+r.number,dr:0,cr:r.tds});if(r.writeOff)ev.push({date:r.date,part:'Write-off / discount – '+r.number,dr:0,cr:r.writeOff})});
   D.creditNotes.filter(c=>c.clientId===cid).forEach(c=>ev.push({date:c.date,part:'Credit note '+c.number+' – '+c.invoiceNo,dr:0,cr:c.total}));
+  (D.memos||[]).filter(m=>m.clientId===cid&&m.status!=='Cancelled').forEach(m=>ev.push({date:m.date,part:'Memo bill '+m.number+' – pro-forma, for information'+(m.invoiceNo?' (invoiced as '+m.invoiceNo+')':''),dr:0,cr:0,info:m.total}));
   ev.sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:(b.dr-a.dr));
   let open=0;ev.filter(e=>e.date<from).forEach(e=>open+=e.dr-e.cr);let bal=open;
   const rows=ev.filter(e=>e.date>=from&&e.date<=to).map(e=>{bal+=e.dr-e.cr;return{...e,bal:r2(bal)}});
@@ -1924,9 +1996,9 @@ function soaDoc(cid,from,to){
    <div class="box" style="margin-bottom:10px"><b>${esc(c.name||'')}</b>${c.tradeName?`<div>Trade name: ${esc(c.tradeName)}</div>`:''}<div>${esc([c.address,c.city,c.pincode].filter(Boolean).join(', '))}</div>${c.gstin?`<div>GSTIN: ${esc(c.gstin)}</div>`:''}</div>
    <table><thead><tr><th style="width:95px">Date</th><th>Particulars</th><th style="width:110px;text-align:right">Debit (₹)</th><th style="width:110px;text-align:right">Credit (₹)</th><th style="width:130px;text-align:right">Balance (₹)</th></tr></thead><tbody>
    <tr><td></td><td><b>Opening balance</b></td><td></td><td></td><td style="text-align:right">${bal(s.open)}</td></tr>
-   ${s.rows.map(r=>`<tr><td>${fD(r.date)}</td><td>${esc(r.part)}</td><td style="text-align:right">${r.dr?amt(r.dr):''}</td><td style="text-align:right">${r.cr?amt(r.cr):''}</td><td style="text-align:right">${bal(r.bal)}</td></tr>`).join('')}
+   ${s.rows.map(r=>r.info?`<tr style="color:#777"><td>${fD(r.date)}</td><td><i>${esc(r.part)}</i></td><td style="text-align:right">(${amt(r.info)})</td><td></td><td style="text-align:right">—</td></tr>`:`<tr><td>${fD(r.date)}</td><td>${esc(r.part)}</td><td style="text-align:right">${r.dr?amt(r.dr):''}</td><td style="text-align:right">${r.cr?amt(r.cr):''}</td><td style="text-align:right">${bal(r.bal)}</td></tr>`).join('')}
    <tr><td></td><td><b>Closing balance</b></td><td style="text-align:right"><b>${amt(s.dr)}</b></td><td style="text-align:right"><b>${amt(s.cr)}</b></td><td style="text-align:right"><b>${bal(s.close)}</b></td></tr></tbody></table>
-   <div class="small">Dr = amount due from you. Please let us know within 15 days if any entry is not in agreement with your books.</div>${sigBlock()}</div>`;
+   <div class="small">Dr = amount due from you.${s.rows.some(r=>r.info)?' Memo bill amounts in brackets are pro-forma, for information only, and are not added to the balance.':''} Please let us know within 15 days if any entry is not in agreement with your books.</div>${sigBlock()}</div>`;
 }
 function statementModal(cid){
   let from=fyStart()+'-04-01',to=today();
@@ -2006,7 +2078,8 @@ VIEWS.settings={
      <div><div class="card" style="margin-bottom:14px"><div class="hd"><h3>Invoicing</h3></div><div class="bd"><div class="f">
       <label>Books locked up to<input type="date" name="booksLockDate" value="${esc(S.booksLockDate||'')}" title="Invoices, receipts, credit notes and expenses dated on or before this date need a Super Admin reason"></label>${inp('invoicePrefix','Invoice prefix','INV','maxlength="6"')}${inp('receiptPrefix','Receipt prefix','RCT','maxlength="6"')}
       ${inp('defaultSac','Default SAC','9982')}${inp('gstRate','GST rate %','18','type="number" step="0.01"')}
-      ${inp('paymentTermsDays','Credit period (days)','15','type="number"')}<span></span>
+      ${inp('paymentTermsDays','Credit period (days)','15','type="number"')}${inp('memoPrefix','Memo bill prefix','MEMO','maxlength="6"')}
+      <label>Ask to convert memo when advance received<select name="memoAskConvert">${opts([['Yes','Yes – ask'],['No','No']],S.memoAskConvert||'Yes')}</select></label><span></span>
       <label class="s2">Terms printed on invoice<textarea name="invoiceTerms" rows="3">${esc(S.invoiceTerms||'')}</textarea></label></div>
       <div class="note">Invoice numbers run as <b>PREFIX/YY-YY/001</b>, restart every financial year and are kept within 16 characters, as Rule 46(b) requires. With a GSTIN set, invoices print as <b>Tax Invoice</b> with CGST + SGST (same state) or IGST (other state). Without one, they print as <b>Invoice</b> with no GST.</div></div></div>
      <div class="card"><div class="hd"><h3>Bank & signatory</h3></div><div class="bd"><div class="f">
@@ -3372,14 +3445,15 @@ function consStmtDoc(){
   (D.invoices||[]).forEach(i=>rows.push({d:i.date,p:i.status==='Opening'?'Opening balance':'Bill '+i.number,dr:i.total,cr:0}));
   (D.receipts||[]).forEach(r=>rows.push({d:r.date,p:'Payment '+r.number+(r.invoiceNo?' – against '+r.invoiceNo:' – on account')+(r.tds?' (incl. TDS ₹'+amt(r.tds)+')':'')+(r.writeOff?' (incl. adjustment ₹'+amt(r.writeOff)+')':''),dr:0,cr:r.amount+r.tds+r.writeOff}));
   (D.creditNotes||[]).forEach(x=>rows.push({d:x.date,p:'Credit note '+x.number+(x.invoiceNo?' – against '+x.invoiceNo:''),dr:0,cr:x.total}));
+  ((D.portal&&D.portal.memos)||[]).forEach(m=>rows.push({d:m.date,p:'Memo bill '+m.number+' – pro-forma, for information'+(m.invoiceNo?' (bill '+m.invoiceNo+')':''),dr:0,cr:0,info:m.total}));
   rows.sort((a,b)=>a.d<b.d?-1:a.d>b.d?1:b.dr-a.dr);let b=0;
   const bs=v=>amt(Math.abs(v))+(v<-0.5?' Cr':' Dr');
   return `<div class="doc"><div class="dh">${firmBlock()}<div class="dt"><div class="ttl">STATEMENT OF ACCOUNT</div><div class="small">as on ${fD(today())}</div></div></div>
    <div class="box" style="margin:10px 0"><div class="small">Party</div><b>${esc(D.me.consultant)}</b></div>
    <table><thead><tr><th style="width:95px">Date</th><th>Particulars</th><th style="width:105px;text-align:right">Debit (₹)</th><th style="width:105px;text-align:right">Credit (₹)</th><th style="width:125px;text-align:right">Balance (₹)</th></tr></thead><tbody>
-   ${rows.map(r=>{b+=r.dr-r.cr;return `<tr><td>${fD(r.d)}</td><td>${esc(r.p)}</td><td style="text-align:right">${r.dr?amt(r.dr):''}</td><td style="text-align:right">${r.cr?amt(r.cr):''}</td><td style="text-align:right">${bs(b)}</td></tr>`}).join('')||'<tr><td colspan="5">No transactions.</td></tr>'}
+   ${rows.map(r=>{if(r.info)return `<tr style="color:#777"><td>${fD(r.d)}</td><td><i>${esc(r.p)}</i></td><td style="text-align:right">(${amt(r.info)})</td><td></td><td style="text-align:right">—</td></tr>`;b+=r.dr-r.cr;return `<tr><td>${fD(r.d)}</td><td>${esc(r.p)}</td><td style="text-align:right">${r.dr?amt(r.dr):''}</td><td style="text-align:right">${r.cr?amt(r.cr):''}</td><td style="text-align:right">${bs(b)}</td></tr>`}).join('')||'<tr><td colspan="5">No transactions.</td></tr>'}
    <tr><td colspan="4" style="text-align:right"><b>Closing balance</b></td><td style="text-align:right"><b>₹ ${bs(b)}</b></td></tr></tbody></table>
-   <div class="small" style="margin-top:14px">Dr = payable by you. Please quote bill numbers with your payment. This is a computer-generated statement.</div></div>`;
+   <div class="small" style="margin-top:14px">Dr = payable by you.${rows.some(r=>r.info)?' Memo bill amounts in brackets are pro-forma, for information only, and are not added to the balance.':''} Please quote bill numbers with your payment. This is a computer-generated statement.</div></div>`;
 }
 function udinList(cid,from,to){return ((D.portal&&D.portal.udins)||[]).filter(u=>(!cid||u.clientId===cid)&&(!from||u.date>=from)&&(!to||u.date<=to)).sort((a,b)=>a.date<b.date?1:a.date>b.date?-1:0)}
 function udinDoc(cid,from,to){
@@ -3479,6 +3553,7 @@ async function renderPortal(){
     body=`<div class="kpis" style="margin-top:16px"><div class="kpi"><div class="l">Total billed</div><div class="n">${amt(billed)}</div></div><div class="kpi green"><div class="l">Paid / adjusted</div><div class="n">${amt(billed-I.reduce((a,i)=>a+i.balance,0))}</div></div><div class="kpi ${bal>0.5?'red':'green'}"><div class="l">Outstanding${info.advance?' (after advance)':''}</div><div class="n">${amt(Math.max(0,bal))}</div></div></div>
      <div class="bar" style="margin:0"><h4 style="margin:0">Bills</h4><span class="grow"></span><button class="btn sm" id="pbSoa">🖨 Statement of account</button> <button class="btn sm pri" id="pbPaid">I have made a payment</button></div>
      ${I.length?`<div class="tw" style="box-shadow:none;margin-top:8px"><table class="t"><thead><tr><th>Bill no.</th><th>Date</th><th>Due</th><th class="num">Amount</th><th class="num">Received / adjusted</th><th class="num">Balance</th><th></th></tr></thead><tbody>${I.map(i=>`<tr><td>${i.status==='Opening'?'Opening balance':esc(i.number)}</td><td>${fD(i.date)}</td><td class="${i.balance>0.5&&days(i.dueDate)<0?'over':''}">${fD(i.dueDate)}</td><td class="num">${amt(i.total)}</td><td class="num">${amt(i.settled+i.credited)}</td><td class="num"><b>${i.balance>0.5?amt(i.balance):'Paid'}</b></td><td>${i.status!=='Opening'?`<button class="btn sm" data-pdf="${esc(i.id)}">PDF</button>`:''}</td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">No bills yet.</div>'}
+     ${(info.memos||[]).some(x=>x.status!=='Converted')?`<div class="sub"><h4>Memo bills (pro-forma – tax invoice to follow)</h4><div class="tw" style="box-shadow:none"><table class="t"><thead><tr><th>Memo no.</th><th>Date</th><th class="num">Amount</th><th class="num">Paid</th><th class="num">Balance</th><th></th></tr></thead><tbody>${info.memos.filter(x=>x.status!=='Converted').map(x=>`<tr><td>${esc(x.number)}</td><td>${fD(x.date)}</td><td class="num">${amt(x.total)}</td><td class="num">${x.paid?amt(x.paid):'—'}</td><td class="num"><b>${x.balance>0.5?amt(x.balance):'Paid'}</b></td><td style="white-space:nowrap"><button class="btn sm" data-mpdf="${esc(x.id)}">PDF</button> ${x.balance>0.5?`<button class="btn sm pri" data-mpay="${esc(x.id)}">Report payment</button>`:''}</td></tr>`).join('')}</tbody></table></div></div>`:''}
      ${RC.length?`<div class="sub"><h4>Payments received</h4><div class="tw" style="box-shadow:none"><table class="t"><thead><tr><th>Receipt no.</th><th>Date</th><th>Against</th><th class="num">Amount</th><th class="num">TDS</th><th>Mode / reference</th></tr></thead><tbody>${RC.map(r=>`<tr><td>${esc(r.number)}</td><td>${fD(r.date)}</td><td>${esc(r.invoiceNo||'On account')}</td><td class="num">${amt(r.amount)}</td><td class="num">${r.tds?amt(r.tds):'—'}</td><td class="sm">${esc([r.mode,r.reference].filter(Boolean).join(' · '))}</td></tr>`).join('')}</tbody></table></div></div>`:''}
      ${CNs.length?`<div class="sub"><h4>Credit notes</h4>${CNs.map(x=>`<div class="prow"><div style="flex:1"><b>${esc(x.number)}</b> <span class="sm mut">${fD(x.date)}${x.invoiceNo?' · against '+esc(x.invoiceNo):''}</span><div class="sm">${esc(x.reason||'')}</div></div><b>${amt(x.total)}</b></div>`).join('')}</div>`:''}
      ${(info.payNotes||[]).length?`<div class="sub"><h4>Payments you have reported</h4><div class="tw" style="box-shadow:none"><table class="t"><thead><tr><th>Date</th><th class="num">Amount</th><th>Mode / reference</th><th>Towards</th><th>Status</th></tr></thead><tbody>${info.payNotes.map(x=>`<tr><td>${fD(x.date)}</td><td class="num">${amt(x.amount)}</td><td class="sm">${esc([x.mode,x.reference].filter(Boolean).join(' · '))}</td><td class="sm">${esc(x.invoiceNos||'—')}</td><td>${x.status==='Recorded'?pill('Received – receipt '+esc(x.receiptNo),'p-green'):x.status==='Rejected'?pill('Not received','p-red')+`<div class="sm">${esc(x.reason)}</div>`:pill('Awaiting our confirmation','p-amber')}</td></tr>`).join('')}</tbody></table></div></div>`:''}
@@ -3533,16 +3608,19 @@ async function renderPortal(){
   const wc=$('#pwC');if(wc)wc.onchange=()=>{el.dataset.cf=wc.value;renderPortal()};
   const wsl=$('#pwS');if(wsl)wsl.onchange=()=>{el.dataset.ws=wsl.value;renderPortal()};
   const soa=$('#pbSoa');if(soa)soa.onclick=()=>printDoc(consStmtDoc());
-  const pdn=$('#pbPaid');if(pdn)pdn.onclick=()=>{const open=(info.invoices||[]).filter(i=>i.balance>0.5&&i.status!=='Cancelled');
+  $$('#portal [data-mpdf]').forEach(b=>b.onclick=()=>{const x=(info.memos||[]).find(z=>z.id===b.dataset.mpdf);if(x)printDoc(invoiceDoc(Object.assign({},x,{_memo:true,clientId:D.me.consultantId,expenseLines:x.expenseLines||[]})))});
+  const payRep=pre=>{const open=pre?[]:(info.invoices||[]).filter(i=>i.balance>0.5&&i.status!=='Cancelled');
     const m=modal('Tell us about a payment you made',`<div class="f"><label>Date paid<input type="date" id="pnD" value="${today()}" max="${today()}"></label>
-     <label>Amount paid (₹)<input type="number" step="0.01" min="0" id="pnA" value="${r2(open.reduce((a,i)=>a+i.balance,0))||''}"></label>
+     <label>Amount paid (₹)<input type="number" step="0.01" min="0" id="pnA" value="${pre?r2(pre.balance):r2(open.reduce((a,i)=>a+i.balance,0))||''}"></label>
      <label>Mode<select id="pnM">${opts(PAY_MODES,'NEFT / RTGS')}</select></label>
      <label>UTR / cheque / UPI reference *<input id="pnR" placeholder="As shown in your bank"></label>
-     <label class="s2">Bills it is for<input id="pnI" placeholder="e.g. PPDA/26-27/0012, 0015 (leave blank if not sure)" value="${esc(open.map(i=>i.number).join(', '))}"></label>
+     <label class="s2">Bills it is for<input id="pnI" placeholder="e.g. PPDA/26-27/0012, 0015 (leave blank if not sure)" value="${esc(pre?pre.number:open.map(i=>i.number).join(', '))}"></label>
      <label class="s2">Note (optional)<input id="pnN"></label></div>
      <div class="note">We will check our bank and confirm. Your payment is shown as “Awaiting our confirmation” until we record the receipt.</div>`,`<span class="grow"></span><button class="btn" data-x>Cancel</button><button class="btn pri" id="pnGo">Send to us</button>`);
     m.querySelector('#pnGo').onclick=async()=>{const o={date:$('#pnD').value,amount:+$('#pnA').value||0,mode:$('#pnM').value,reference:$('#pnR').value,invoiceNos:$('#pnI').value,note:$('#pnN').value};
       busy(true);try{await pcall('Payment',o);closeModal();await renderPortal();toast('Thank you – we will confirm shortly')}catch(e){handleErr(e)}finally{busy(false)}}};
+  const pdn=$('#pbPaid');if(pdn)pdn.onclick=()=>payRep(null);
+  $$('#portal [data-mpay]').forEach(b=>b.onclick=()=>payRep((info.memos||[]).find(z=>z.id===b.dataset.mpay)));
   {const g=(id,k)=>{const x=$(id);if(x)x.onchange=()=>{el.dataset[k]=x.value;renderPortal()}};g('#puC','uc');g('#puF','uf');g('#puT','ut');
    const pb=$('#puPdf');if(pb)pb.onclick=()=>printDoc(udinDoc(el.dataset.uc||'',el.dataset.uf||'',el.dataset.ut||''))}
   const rf=$('#pRf');if(rf)rf.onclick=()=>refresh();
@@ -3580,7 +3658,7 @@ const GRID_TYPES=[
   {k:'ANNUAL',l:'Annual (ITR, audit, ROC)',f:'A'}];
 const GRID_ANNUAL=[['ITR',['ITR12','ITRNA','ITRA','ITRTP']],['Tax audit',['TAR']],['TP report',['TPR']],['GSTR-9',['GSTR9']],['GSTR-9C',['GSTR9C']],['GSTR-4',['GSTR4']],['Stat. audit',['STAUD']],['AOC-4',['AOC4']],['MGT-7',['MGT7']],['ADT-1',['ADT1']],['DPT-3',['DPT3']],['LLP-11',['LLP11']],['LLP-8',['LLP8']]];
 const GRID_OPTIONAL={IFF:1,PMT06:1};
-const GF={t:'GSTR3B',fy:null,fyA:null,who:'',src:'',only:'',q:'',mon:null,lay:(()=>{try{return localStorage.getItem('pm_gridlay')||'two'}catch(e){return 'two'}})()};
+const GF={t:'GSTR3B',fy:null,fyA:null,who:'',src:'',only:'',q:'',mon:null,...gridFltLoad(),lay:(()=>{try{return localStorage.getItem('pm_gridlay')||'two'}catch(e){return 'two'}})()};
 const tplOf=code=>TPL.find(t=>t.code===code);
 const gridApplies=(c,code)=>{const t=tplOf(code);return !!t&&(c.services||[]).some(s=>t.svc.includes(s))&&!(c.skipCodes||[]).includes(code)};
 function gridDue(t,per){
@@ -3700,6 +3778,19 @@ function gridComboMonth(rows,ci,cols,sub){
    <table class="cgrid"><thead><tr><th class="cn">Client</th><th>GSTR-1</th><th>GSTR-3B</th><th>Combined</th></tr></thead><tbody>${rows.map((r,ri)=>{const a=r.c1[ci],b=r.c3[ci];
     return `<tr>${gridCn(r,sub)}<td class="gm">${gridBtn(a,ri+'|'+ci+'|1')}${a?txt(a):''}</td><td class="gm">${gridBtn(b,ri+'|'+ci+'|3')}${b?txt(b):''}</td><td>${comb(a,b)}</td></tr>`}).join('')}</tbody></table>`;
 }
+/* ---------- filter by Act / return on the Annual tab (v10.44) ---------- */
+const GRID_ACTS=[['IT','Income-tax Act'],['GST','CGST Act'],['CA','Companies Act'],['LLP','LLP Act']];
+const GRID_ACT={'ITR':'IT','Tax audit':'IT','TP report':'IT','GSTR-9':'GST','GSTR-9C':'GST','GSTR-4':'GST','Stat. audit':'CA','AOC-4':'CA','MGT-7':'CA','ADT-1':'CA','DPT-3':'CA','LLP-11':'LLP','LLP-8':'LLP'};
+function gridFltLoad(){try{const o=JSON.parse(localStorage.getItem('pm_gridflt')||'{}');return {acts:Array.isArray(o.acts)?o.acts:[],rets:Array.isArray(o.rets)?o.rets:[]}}catch(e){return {acts:[],rets:[]}}}
+function gridFltSave(){try{localStorage.setItem('pm_gridflt',JSON.stringify({acts:GF.acts,rets:GF.rets}))}catch(e){}}
+function gridActBar(){
+  const n=GF.rets.length,on=k=>GF.acts.includes(k);
+  const groups=GRID_ACTS.map(([k,l])=>`<div><div class="sm mut" style="font-weight:600;margin:8px 0 2px">${esc(l)}</div>${GRID_ANNUAL.filter(([x])=>GRID_ACT[x]===k).map(([x])=>`<label class="chk" style="display:block;font-weight:400;margin:3px 0"><input type="checkbox" data-gr="${esc(x)}" ${GF.rets.includes(x)?'checked':''}> ${esc(x)}</label>`).join('')}</div>`).join('');
+  return `<div class="bar glay" id="gA"><span class="sm mut">Act:</span><div class="chips" id="gAct" style="margin:0">${GRID_ACTS.map(([k,l])=>`<span class="chip ${on(k)?'on':''}" data-act="${k}">${esc(l)}</span>`).join('')}</div>
+    <details class="gdd" id="gRet"><summary class="btn">Return: ${n?n+' selected':'All'} ▾</summary><div class="gpop">${groups}<div style="margin-top:10px"><button class="btn sm" type="button" id="gRetClr">Clear returns</button></div></div></details>
+    ${GF.acts.length||n?'<button class="btn sm" type="button" id="gFltClr">Clear filters</button>':''}</div>`;
+}
+document.addEventListener('click',e=>{const d=document.getElementById('gRet');if(d&&d.open&&!d.contains(e.target))d.open=false});
 VIEWS.grid={
   mount(el){
     if(GF.fy==null)GF.fy=fyStart();if(GF.fyA==null)GF.fyA=fyStart()-1;
@@ -3710,6 +3801,7 @@ VIEWS.grid={
     el.innerHTML=`<div class="bar" style="flex-wrap:wrap">
       <div class="tabs" id="gT" style="margin:0;flex-wrap:wrap">${gridTabsList().map(x=>`<button data-gt="${x.k}" class="${x.k===type.k?'on':''}">${esc(x.l)}</button>`).join('')}</div></div>
      ${type.combo?`<div class="bar glay"><span class="sm mut">View:</span><div class="tabs" id="gL" style="margin:0">${GRID_LAYS.map(([k,l])=>`<button data-gl="${k}" class="${k===GF.lay?'on':''}">${l}</button>`).join('')}</div>${GF.lay==='month'?`<select id="gMon">${opts(gridPeriods(type,GF.fy).map((p,i)=>[i,new Date(p.y,p.m-1,1).toLocaleDateString('en-IN',{month:'long',year:'numeric'})]),GF.mon)}</select>`:''}</div>`:''}
+     ${ann?gridActBar():''}
      <div class="bar"><select id="gFy">${opts(fys.map(y=>[y,ann?`Returns for FY ${fyLong(y)} (AY ${fyLong(y+1)})`:'FY '+fyLong(y)]),ann?GF.fyA:GF.fy)}</select>
       ${all?`<select id="gWho">${opts([['','All in-charges'],...activeUsers().map(u=>[u.id,u.name])],GF.who)}</select>`:''}
       <select id="gSrc">${opts([['','Direct + consultant clients'],['direct','Direct clients only'],['cons','All consultant work'],...cons.map(c=>[c.id,'Via '+c.name])],GF.src||'')}</select>
@@ -3720,6 +3812,9 @@ VIEWS.grid={
      <div class="sm mut" style="margin-top:10px;display:flex;gap:16px;flex-wrap:wrap">${GRID_LEGEND()}<span><span class="cvia">via</span> Work received through a consultant</span><span>Click a box to open the task${can('generator')?' or mark it filed':''}. Tick the services in each client’s record to decide which returns apply.</span></div>`;
     $$('#gT [data-gt]').forEach(b=>b.onclick=()=>{GF.t=b.dataset.gt;this.mount(el)});
     $$('#gL [data-gl]').forEach(b=>b.onclick=()=>{GF.lay=b.dataset.gl;try{localStorage.setItem('pm_gridlay',GF.lay)}catch(e){}this.mount(el)});
+    $$('#gAct [data-act]').forEach(ch=>ch.onclick=()=>{const k=ch.dataset.act;GF.acts=GF.acts.includes(k)?GF.acts.filter(x=>x!==k):GF.acts.concat(k);gridFltSave();this.mount(el)});
+    $$('#gRet [data-gr]').forEach(cb=>cb.onchange=()=>{const k=cb.dataset.gr;GF.rets=cb.checked?GF.rets.concat(k):GF.rets.filter(x=>x!==k);gridFltSave();const sm=$('#gRet summary');if(sm)sm.textContent='Return: '+(GF.rets.length?GF.rets.length+' selected':'All')+' ▾';this.draw()});
+    {const rc=$('#gRetClr');if(rc)rc.onclick=()=>{GF.rets=[];gridFltSave();this.mount(el)};const fc=$('#gFltClr');if(fc)fc.onclick=()=>{GF.acts=[];GF.rets=[];gridFltSave();this.mount(el)}}
     const gm=$('#gMon');if(gm)gm.onchange=e=>{GF.mon=+e.target.value;this.draw()};
     $('#gFy').onchange=e=>{if(ann)GF.fyA=+e.target.value;else GF.fy=+e.target.value;if(type.combo){GF.mon=gridDefMon(GF.fy);this.mount(el);return}this.draw()};
     const w=$('#gWho');if(w)w.onchange=e=>{GF.who=e.target.value;this.draw()};
@@ -3745,13 +3840,17 @@ VIEWS.grid={
       const m1=new Map(b1.rows.map(r=>[r.c.id,r.cells])),m3=new Map(b3.rows.map(r=>[r.c.id,r.cells])),blank=()=>b1.cols.map(()=>null);
       cols=b1.cols;rows=cls.filter(c=>m1.has(c.id)||m3.has(c.id)).map(c=>{const c1=m1.get(c.id)||blank(),c3=m3.get(c.id)||blank();return {c,c1,c3,cells:c1.concat(c3)}});
     }else({cols,rows}=gridBuild(type,fy,cls,D.tasks));
+    if(type.f==='A'&&(GF.acts.length||GF.rets.length)){
+      const keep=cols.map(c=>(!GF.acts.length||GF.acts.includes(GRID_ACT[c.label]))&&(!GF.rets.length||GF.rets.includes(c.label)));
+      rows=rows.map(r=>({...r,cells:r.cells.filter((_,i)=>keep[i])}));cols=cols.filter((_,i)=>keep[i]);rows=rows.filter(r=>r.cells.some(Boolean));
+    }
     if(GF.only==='pending')rows=rows.filter(r=>r.cells.some(x=>x&&(x.s==='od'||x.s==='mi')));
     return {type,cols,rows};
   },
   draw(){
     const {type,cols,rows}=this.model();this.last={type,cols,rows};
     const wrap=$('#gWrap');if(!wrap)return;
-    if(!rows.length){wrap.innerHTML=`<div class="empty">No clients in this view.<br><span class="sm">Tick the services (e.g. <b>GST Monthly</b>, <b>GST QRMP</b>, <b>TDS</b>, <b>ITR</b>) in each client’s record, then use the compliance calendar to create tasks.</span></div>`;return}
+    if(!rows.length){const fl=type.f==='A'&&(GF.acts.length||GF.rets.length);wrap.innerHTML=`<div class="empty">${fl?'Nothing matches the Act / return filter.<br><button class="btn sm" id="gClr" style="margin-top:8px">Clear filters</button><br><br>':''}No clients in this view.<br><span class="sm">Tick the services (e.g. <b>GST Monthly</b>, <b>GST QRMP</b>, <b>TDS</b>, <b>ITR</b>) in each client’s record, then use the compliance calendar to create tasks.</span></div>`;{const gc=$('#gClr');if(gc)gc.onclick=()=>{GF.acts=[];GF.rets=[];gridFltSave();VIEWS.grid.mount($('#view'));VIEWS.grid.update&&VIEWS.grid.update()}}return}
     const subf=c=>`<div class="sm mut">${c.inchargeId?esc(uName(c.inchargeId)):''}${c.consultantId?`${c.inchargeId?' · ':''}<span class="cvia" title="Work received through this consultant">via ${esc(cName(c.consultantId))}</span>`:''}</div>`;
     let shown=rows;
     if(type.combo){
