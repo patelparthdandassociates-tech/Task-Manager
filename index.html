@@ -591,7 +591,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
    PASTE YOUR APPS SCRIPT WEB APP URL BETWEEN THE QUOTES (it ends with /exec)
    ================================================================================= */
 const DEFAULT_FIRM='Patel Parth D & Associates';
-const UI_VERSION='10.47';
+const UI_VERSION='10.48';
 const WEB_APP_URL='https://script.google.com/macros/s/AKfycbywXUukgpnngf8Gj1D-2T2A2J-7qSz76Ep3a1Da5h-Ca3mJ2SwyTVjL1f9Vn1UnHLjdHg/exec';
 
 /* ---------------- constants ---------------- */
@@ -3113,8 +3113,10 @@ window.addEventListener('focus',clipTryClear);document.addEventListener('visibil
 function quickLogin(x,o){
   const url=(o.url||'').trim()||PORTAL_URL[x.portal]||'',who=x.scope==='firm'?'Firm / consultant login':cName(x.clientId),tip=PORTAL_TIP[x.portal]||'';
   const safe=/^https:\/\//i.test(url);
+  const AUTO=['GST portal','Income-tax e-filing','TRACES'].includes(x.portal),helper=document.documentElement.dataset.rtaHelper;
+  const autoRow=!AUTO?'':helper?`<div class="note" style="display:flex;gap:10px;align-items:center;margin-top:0"><div style="flex:1"><b>One click</b><div class="sm mut">Opens the portal and fills the ID and password. You enter the captcha / OTP.</div></div><button class="btn pri" id="qlA">⚡ Login (auto-fill)</button></div>`:`<div class="note" style="margin-top:0">Auto-fill is not available on this computer. Install <b>Rta Login Helper</b> in Chrome, then press Ctrl+F5.</div>`;
   const m=modal('⚡ Quick login',`<div style="display:flex;gap:10px;align-items:center;margin-bottom:12px"><div style="flex:1"><div class="sm mut">${esc(who)}</div><b style="font-size:16px">${esc(x.portal)}</b>${x.label?` <span class="sm mut">· ${esc(x.label)}</span>`:''}</div></div>
-    <div class="qls">
+    ${autoRow}<div class="qls">
      <div class="qlr"><span class="qln">1</span><div style="flex:1"><b>Open the portal</b><div class="sm mut">${url?esc(url.replace(/^https?:\/\//,'').slice(0,60)):'No website saved for this login.'}${tip?'<br>'+esc(tip):''}</div></div>${url&&safe?'<button class="btn pri" id="qlO">🔗 Open portal</button>':url?'<span class="sm over">Only https:// links can be opened</span>':'<button class="btn" id="qlE">Add website</button>'}</div>
      <div class="qlr"><span class="qln">2</span><div style="flex:1"><b>Copy login ID</b><div class="sm mut">${esc(o.username||'—')}</div></div><button class="btn" id="qlU">📋 Copy ID</button></div>
      <div class="qlr"><span class="qln">3</span><div style="flex:1"><b>Copy password</b><div class="sm mut" id="qlPN">Cleared from the clipboard 30 seconds after copying.</div></div><button class="btn" id="qlP">🔑 Copy password</button></div>
@@ -3125,6 +3127,10 @@ function quickLogin(x,o){
   const done=(b,t)=>{b.textContent='✓ '+t;b.classList.remove('pri');b.classList.add('done')};
   const log=async w=>{try{await call('vaultLog',{id:x.id,what:w});return true}catch(e){handleErr(e);return false}};
   let idle=setTimeout(()=>{if(m.isConnected)closeModal()},120000);const touch=()=>{clearTimeout(idle);idle=setTimeout(()=>{if(m.isConnected)closeModal()},120000)};
+  const au=m.querySelector('#qlA');if(au)au.onclick=async()=>{touch();if(!(await log('auto-login')))return;
+    const cl=x.scope==='firm'?{}:(C[x.clientId]||{});
+    window.postMessage({type:'rta-login',portal:x.portal,url,user:o.username||'',pass:o.password||'',tan:x.portal==='TRACES'?(cl.tan||cl.pan||''):''},location.origin);
+    done(au,'Opening…')};
   const ob=m.querySelector('#qlO');if(ob)ob.onclick=async()=>{touch();const a=document.createElement('a');a.href=url;a.target='_blank';a.rel='noopener noreferrer';document.body.appendChild(a);a.click();a.remove();done(ob,'Opened');log('open-portal')};
   const eb=m.querySelector('#qlE');if(eb)eb.onclick=()=>vaultModal(x,o);
   m.querySelector('#qlEd').onclick=()=>vaultModal(x,o);
